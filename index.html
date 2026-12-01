@@ -622,6 +622,10 @@ table.tbl tbody tr:last-child td:last-child{border-bottom-right-radius:15px}
 #contractWrap table.tbl{min-width:980px}
 #weeklyWrap table.tbl{min-width:820px}
 #taskWrap table.tbl,#litListWrap table.tbl,#approvalWrap table.tbl,#docsWrap table.tbl{min-width:760px}
+#litListWrap{overflow-x:auto;overscroll-behavior-x:contain}
+#litListWrap table.tbl{min-width:1180px;table-layout:fixed}
+#litListWrap table.tbl th,#litListWrap table.tbl td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#litListWrap .lit-case-link{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mobile-keep,.info-block .txt,.timeline .tl-note{background:rgba(255,255,255,.4);border-color:rgba(255,255,255,.68);border-radius:15px}
 .modal{background:rgba(248,249,253,.87);border-radius:24px;box-shadow:0 26px 80px rgba(43,48,78,.19)}
 .modal-hd .x{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:50%;padding:0;background:rgba(255,255,255,.5)}
@@ -1834,15 +1838,30 @@ function setErr(id,msg){const e=document.getElementById(id);e.style.borderColor=
 const LIT_TABS=[['overview','案件总览'],['detail','案件详情'],['process','案件进程'],['cost','案件费用'],['arrange','相关安排'],['review','复盘与执行']];
 let curCase=null, litTab='overview';
 
+function nextHearingForCase(c){
+  const todayKey=tdToday();
+  const now=new Date();
+  const hearings=(c.arrangements||[])
+    .filter(a=>a&&!a.done&&a.type==='开庭'&&isDateKey(a.date))
+    .sort((a,b)=>(a.date+' '+(a.time||'')).localeCompare(b.date+' '+(b.time||'')));
+  const next=hearings.find(a=>{
+    if(a.date>todayKey)return true;
+    if(a.date<todayKey)return false;
+    return new Date(a.date+'T'+(a.time||'23:59')+':00')>=now;
+  });
+  return next?`${next.date}${next.time?' '+next.time:''}`:'待定';
+}
 function renderLitList(){
   const kw=document.getElementById('litSearch').value.trim();
   let list=DB.cases.filter(c=>!kw||c.name.includes(kw)||c.caseNo.includes(kw)||c.oppo.includes(kw));
   const stageColor={'诉前':'tag-gray','一审中':'tag-blue','二审中':'tag-orange','执行中':'tag-red','已结案':'tag-green'};
-  let html='<table class="tbl"><colgroup><col style="width:32%"><col style="width:16%"><col style="width:11%"><col style="width:8%"><col style="width:12%"><col style="width:8%"><col style="width:9%"></colgroup>';
-  html+='<thead><tr><th>案件名称</th><th>案号</th><th>受理法院</th><th>我方角色</th><th class="num">争议标的额（元）</th><th>案件状态</th><th>操作</th></tr></thead><tbody>';
+  let html='<table class="tbl"><colgroup><col style="width:16%"><col style="width:20%"><col style="width:19%"><col style="width:9%"><col style="width:14%"><col style="width:9%"><col style="width:13%"></colgroup>';
+  html+='<thead><tr><th>案件名称</th><th>案号</th><th>受理法院</th><th>案件状态</th><th>下次开庭时间</th><th>诉讼角色</th><th class="num">诉讼标的</th></tr></thead><tbody>';
   if(!list.length)html+='<tr><td colspan="7"><div class="empty">暂无案件，点击右上角「新增案件」创建</div></td></tr>';
   list.forEach(c=>{
-    html+=`<tr><td><span class="link" onclick="openCase('${c.id}')">${esc(c.name)}</span></td><td>${esc(c.caseNo)}</td><td>${esc(c.court)}</td><td>${esc(c.role)}</td><td class="num">${money(c.amount)}</td><td><span class="tag ${stageColor[c.status]||'tag-gray'}">${esc(c.status)}</span></td><td><button class="btn btn-sm" onclick="openCase('${c.id}')">查看</button></td></tr>`;
+    const hearing=nextHearingForCase(c);
+    const caseNo=c.caseNo||'—',court=c.court||'—',role=c.role||'—';
+    html+=`<tr><td title="${esc(c.name)}"><span class="link lit-case-link" onclick="openCase('${c.id}')">${esc(c.name)}</span></td><td title="${esc(caseNo)}">${esc(caseNo)}</td><td title="${esc(court)}">${esc(court)}</td><td><span class="tag ${stageColor[c.status]||'tag-gray'}">${esc(c.status)}</span></td><td class="${hearing==='待定'?'sub':''}" title="${esc(hearing)}">${esc(hearing)}</td><td title="${esc(role)}">${esc(role)}</td><td class="num" title="${money(c.amount)} 元">${money(c.amount)}</td></tr>`;
   });
   document.getElementById('litListWrap').innerHTML=html+'</tbody></table>';
 }
