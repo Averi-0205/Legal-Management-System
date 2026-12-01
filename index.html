@@ -912,15 +912,30 @@ function innerDateLabel(ds){
   const wd=['周日','周一','周二','周三','周四','周五','周六'][d.getDay()];
   return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日-'+wd;
 }
-function todoOwner(){return (sessionStorage.getItem('lms_user')||'').toLowerCase()}
+function accountOwner(){return (sessionStorage.getItem('lms_user')||'').trim().toLowerCase()}
+function belongsToAccount(item,owner){
+  return !!owner&&!!item&&String(item.owner||'').trim().toLowerCase()===owner;
+}
+function todoOwner(){return accountOwner()}
 function visibleTodos(){
   const owner=todoOwner();
-  return owner&&Array.isArray(DB&&DB.todos)?DB.todos.filter(t=>String(t.owner||'').toLowerCase()===owner):[];
+  return owner&&Array.isArray(DB&&DB.todos)?DB.todos.filter(t=>belongsToAccount(t,owner)):[];
 }
-function claimLegacyTodos(){
-  const owner=todoOwner();if(!owner||!DB||!Array.isArray(DB.todos))return;
+function visibleOutMemos(){
+  const owner=accountOwner();
+  return owner&&Array.isArray(DB&&DB.memos)?DB.memos.filter(m=>belongsToAccount(m,owner)):[];
+}
+function visibleInnerMemos(){
+  const owner=accountOwner();
+  return owner&&Array.isArray(DB&&DB.innerMemos)?DB.innerMemos.filter(m=>belongsToAccount(m,owner)):[];
+}
+function claimLegacyPersonalData(){
+  const owner=todoOwner();if(!owner||!DB)return;
   let changed=false;
-  DB.todos.forEach(t=>{if(t&&!t.owner){t.owner=owner;changed=true}});
+  ['todos','memos','innerMemos'].forEach(key=>{
+    if(!Array.isArray(DB[key]))return;
+    DB[key].forEach(item=>{if(item&&!item.owner){item.owner=owner;changed=true}});
+  });
   if(changed)save();
 }
 function plainText(v){
@@ -1165,7 +1180,7 @@ async function enterApp(user){
   sessionStorage.setItem('lms_user',user.email);
   document.getElementById('whoName').textContent='👤 '+user.email;
   await cloudLoad();
-  claimLegacyTodos();
+  claimLegacyPersonalData();
   showAppNav(true);
   go('dash'); toast('欢迎，'+user.email.split('@')[0]);
 }
@@ -1218,7 +1233,7 @@ function buildMsgHTML(){
     const od=!t.done&&t.date&&t.date<todayS;
     html+=`<div class="msg-item${od?' od':''}" onclick="go('todo');tdSelect('${t.date||todayS}')"><span class="d">${t.date||'未定'}</span><span class="t" style="${t.done?'text-decoration:line-through;opacity:.6':''}">${esc(t.title)}</span>${t.done?'<span class="tag tag-green">今日完成</span>':(od?'<span class="tag tag-red">逾期</span>':'')}</div>`;
   });
-  (DB.memos||[]).flatMap(m=>m.records.map(r=>({time:r.time,content:r.content,who:m.toWho,mid:m.id}))).filter(r=>r.time===todayS).slice(0,3).forEach(r=>{
+  visibleOutMemos().flatMap(m=>(m.records||[]).map(r=>({time:r.time,content:r.content,who:m.toWho,mid:m.id}))).filter(r=>r.time===todayS).slice(0,3).forEach(r=>{
     html+=`<div class="msg-item" onclick="go('memo')"><span class="d">${r.time}</span><span class="t">致 ${esc(r.who)}：${esc(r.content)}</span><span class="tag tag-gray">备忘</span></div>`;
   });
   return html||'<div class="msg-none">暂无消息，工作已全部处理完 ✓</div>';
@@ -1245,11 +1260,11 @@ function dashSearch(q){
   (DB.cases||[]).forEach(c=>{if(hit(c.name)||hit(c.caseNo)||hit(c.oppo)||hit(c.court))res.push({t:'案件',tag:'tag-blue',txt:c.name,go:"go('lit');openCase('"+c.id+"')"})});
   (DB.clients||[]).forEach(c=>{if(hit(c.name))res.push({t:'客户',tag:'tag-orange',txt:c.name,go:"go('biz');enterPrelit();openClient('"+c.id+"')"})});
   visibleTodos().forEach(t=>{if(hit(t.title))res.push({t:'待办',tag:'tag-green',txt:t.title,go:"go('todo');tdSelect('"+(t.date||todayS)+"')"})});
-  (DB.memos||[]).forEach(m=>{
+  visibleOutMemos().forEach(m=>{
     if(hit(m.toWho))res.push({t:'备忘',tag:'tag-gray',txt:'致 '+m.toWho,go:"go('memo')"});
     m.records.forEach(r=>{if(hit(r.content))res.push({t:'备忘',tag:'tag-gray',txt:r.content,go:"go('memo')"})});
   });
-  (DB.innerMemos||[]).forEach(g=>(g.records||[]).forEach(r=>{
+  visibleInnerMemos().forEach(g=>(g.records||[]).forEach(r=>{
     if(hit(r.title)||hit(r.content))res.push({t:'便签',tag:'tag-gray',txt:innerDateLabel(g.date)+'：'+(r.title||r.content).slice(0,30),go:"navMemo('in');openInnerMemoBoard('"+g.date+"')"});
   }));
   ['2769','2779'].forEach(pl=>{(DB.fuping[pl]||[]).forEach(m=>{if(hit(m.name))res.push({t:'富平99',tag:'tag-blue',txt:m.name,go:"go('fuping');openPlot('"+pl+"');openFpMod('"+m.id+"')"})})});
@@ -1924,7 +1939,7 @@ function showMemoHome(){
   renderMemoList();
 }
 function renderMemoList(){
-  const list=DB.memos||[];
+  const list=visibleOutMemos();
   if(!list.length){document.getElementById('memoList').innerHTML='<div class="empty" style="grid-column:1/-1">暂无备忘录，点右上角「新增备忘录」，自定义设置致谁</div>';return}
   document.getElementById('memoList').innerHTML=list.map(m=>{
     const last=m.records.length?[...m.records].sort((a,b)=>b.time.localeCompare(a.time))[0].time:'—';
@@ -1937,7 +1952,7 @@ function renderMemoList(){
   }).join('');
 }
 function openMemoBoard(id){
-  curMemo=DB.memos.find(m=>m.id===id);if(!curMemo)return;
+  curMemo=visibleOutMemos().find(m=>m.id===id);if(!curMemo)return;
   document.getElementById('memo-home').classList.add('hidden');
   document.getElementById('memo-pad').classList.add('hidden');
   document.getElementById('memo-inner-detail').classList.add('hidden');
@@ -1960,7 +1975,7 @@ function renderMemoRecs(){
 function openMemoModal(){
   openModal('新增备忘录',`<div class="field"><label>备忘录对象（致谁）*</label><input id="mm-who" placeholder="如：张律师 / 财务 / 自己"></div>`,()=>{
     const toWho=val('mm-who');if(!toWho)return setErr('mm-who','请填写备忘录对象');
-    DB.memos.push({id:uid(),toWho,createdAt:today(),records:[]});
+    DB.memos.push({id:uid(),owner:accountOwner(),toWho,createdAt:today(),records:[]});
     save();renderMemoList();toast('已新增备忘录');return true;
   });
 }
@@ -1976,14 +1991,15 @@ function renameMemo(){
 function delMemoBoard(mid){
   const target=mid||(curMemo&&curMemo.id);if(!target)return;
   if(!confirm('确定删除该备忘录及其全部记录？'))return;
-  DB.memos=DB.memos.filter(m=>m.id!==target);
+  const owner=accountOwner();
+  DB.memos=DB.memos.filter(m=>!(m.id===target&&belongsToAccount(m,owner)));
   save();
   if(curMemo&&curMemo.id===target){curMemo=null;showMemoHome()}
   else renderMemoList();
   toast('已删除');
 }
 function openMemoRecModal(mid,rid){
-  if(mid)curMemo=DB.memos.find(m=>m.id===mid);
+  if(mid)curMemo=visibleOutMemos().find(m=>m.id===mid);
   if(!curMemo){toast('请先进入备忘录');return}
   const r=rid?curMemo.records.find(x=>x.id===rid):{time:today(),content:'',note:''};
   openModal(rid?'编辑记录':'新增记录',`<div class="frm-row">
@@ -2040,7 +2056,7 @@ function delFpMat(id){if(!confirm('确定删除该文件？'))return;idbDel(id);
 
 /* ==================== 数据导入导出 ==================== */
 function exportData(){
-  const payload=Object.assign({},DB,{todos:visibleTodos()});
+  const payload=Object.assign({},DB,{todos:visibleTodos(),memos:visibleOutMemos(),innerMemos:visibleInnerMemos()});
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='法务管理系统数据_'+today()+'.json';a.click();
   toast('数据已导出');
@@ -2049,10 +2065,17 @@ function importData(e){
   const f=e.target.files[0];if(!f)return;
   const r=new FileReader();
   r.onload=()=>{try{
-    const owner=todoOwner(),otherTodos=(DB.todos||[]).filter(t=>String(t.owner||'').toLowerCase()!==owner);
+    const owner=accountOwner();
+    const keep={
+      todos:(DB.todos||[]).filter(x=>!belongsToAccount(x,owner)),
+      memos:(DB.memos||[]).filter(x=>!belongsToAccount(x,owner)),
+      innerMemos:(DB.innerMemos||[]).filter(x=>!belongsToAccount(x,owner))
+    };
     DB=JSON.parse(r.result);ensureShape();
-    const importedTodos=(DB.todos||[]).filter(t=>!t.owner||String(t.owner||'').toLowerCase()===owner).map(t=>({...t,owner}));
-    DB.todos=otherTodos.concat(importedTodos);
+    ['todos','memos','innerMemos'].forEach(key=>{
+      const imported=(DB[key]||[]).filter(x=>!x.owner||belongsToAccount(x,owner)).map(x=>({...x,owner}));
+      DB[key]=keep[key].concat(imported);
+    });
     save();renderDash();toast('数据导入成功');
   }catch(err){toast('文件格式错误')}};
   r.readAsText(f);e.target.value='';
@@ -2074,7 +2097,7 @@ async function cloudLoad(){
 (async function init(){
   if(document.readyState==='loading')await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
   const {data:{session}}=await sb.auth.getSession();
-  if(session){sessionStorage.setItem('lms_user',session.user.email);document.getElementById('whoName').textContent='👤 '+session.user.email;await cloudLoad();claimLegacyTodos();showAppNav(true);go('dash')}
+  if(session){sessionStorage.setItem('lms_user',session.user.email);document.getElementById('whoName').textContent='👤 '+session.user.email;await cloudLoad();claimLegacyPersonalData();showAppNav(true);go('dash')}
   document.getElementById('lg-pass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
   document.getElementById('lg-user').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
 })();
@@ -2529,16 +2552,16 @@ function setMemoTab(t){
   }
 }
 function innerMemoGroup(ds,create){
-  let group=DB.innerMemos.find(m=>m.date===ds);
+  let group=visibleInnerMemos().find(m=>m.date===ds);
   if(!group&&create){
-    group={id:'inner-'+uid(),date:ds,records:[]};
+    group={id:'inner-'+uid(),owner:accountOwner(),date:ds,records:[]};
     DB.innerMemos.push(group);
   }
   return group||null;
 }
 function renderInnerMemoList(){
   const box=document.getElementById('innerMemoList');if(!box)return;
-  const groups=[...DB.innerMemos].filter(g=>g&&g.records&&g.records.length).sort((a,b)=>b.date.localeCompare(a.date));
+  const groups=visibleInnerMemos().filter(g=>g&&g.records&&g.records.length).sort((a,b)=>b.date.localeCompare(a.date));
   if(!groups.length){
     box.innerHTML='<div class="empty" style="grid-column:1/-1">暂无对内便签，新增记录后会自动生成对应日期卡片</div>';
     return;
@@ -2628,13 +2651,14 @@ function delInnerNote(rid){
   group.records=group.records.filter(r=>r.id!==rid);
   if(!group.records.length)DB.innerMemos=DB.innerMemos.filter(g=>g!==group);
   save();
-  if(DB.innerMemos.some(g=>g.date===curInnerDate))renderInnerNoteList();else showInnerMemoHome();
+  if(visibleInnerMemos().some(g=>g.date===curInnerDate))renderInnerNoteList();else showInnerMemoHome();
   toast('已删除');
 }
 function delInnerMemoGroup(ds){
   const group=innerMemoGroup(ds,false);if(!group)return;
   if(!confirm('确定删除 '+innerDateLabel(ds)+' 的全部便签？'))return;
-  DB.innerMemos=DB.innerMemos.filter(g=>g.date!==ds);
+  const owner=accountOwner();
+  DB.innerMemos=DB.innerMemos.filter(g=>!(g.date===ds&&belongsToAccount(g,owner)));
   save();
   if(curInnerDate===ds)showInnerMemoHome();else renderInnerMemoList();
   toast('已删除');
@@ -2992,7 +3016,7 @@ function exportAnnualReport(){
   if(win+lose)L.push('- 裁判结果：胜诉 '+win+' 件，败诉 '+lose+' 件');
   L.push('','## 二、商办法律分析','','- 尚未进入诉讼客户：'+(DB.clients||[]).length+' 家');
   L.push('','## 三、法律费用','','- 常法/坐班服务：'+money(feeSum('regular'))+' 元','- 岳成常法费用：'+money(feeSum('service'))+' 元','- 汉盛常法费用：'+money(feeSum('hansheng'))+' 元','- 案件相关费用：'+money(feeSum('casefee'))+' 元');
-  L.push('','## 四、日常法务运营','','- 待办事项：共 '+todoAll+' 项，完成 '+todoDone+' 项（完成率 '+(todoAll?Math.round(todoDone/todoAll*100):100)+'%）','- 任务下发：共 '+(DB.tasks||[]).length+' 项，已完成 '+(DB.tasks||[]).filter(t=>t.status==='done').length+' 项','- 对内/对外便签：'+(DB.innerMemos||[]).length+' 个日期 / '+(DB.memos||[]).length+' 个对外分组');
+  L.push('','## 四、日常法务运营','','- 待办事项：共 '+todoAll+' 项，完成 '+todoDone+' 项（完成率 '+(todoAll?Math.round(todoDone/todoAll*100):100)+'%）','- 任务下发：共 '+(DB.tasks||[]).length+' 项，已完成 '+(DB.tasks||[]).filter(t=>t.status==='done').length+' 项','- 对内/对外便签：'+visibleInnerMemos().length+' 个日期 / '+visibleOutMemos().length+' 个对外分组');
   L.push('','## 五、富平99项目','','- 2769地块：'+(DB.fuping['2769']||[]).length+' 个模块；- 2779地块：'+(DB.fuping['2779']||[]).length+' 个模块');
   const blob=new Blob([L.join('\n')],{type:'text/markdown;charset=utf-8'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=y+'年度法务工作报告.md';a.click();
@@ -3015,7 +3039,7 @@ function applyRole(){
 function openRoleModal(){
   if(curRole()!=='管理员'){toast('仅管理员可管理权限');return}
   const rows=Object.entries(DB.roles||{}).map(([em,r])=>`<tr><td>${esc(em)}</td><td><span class="tag ${r==='管理员'?'tag-blue':r==='法务主管'?'tag-green':'tag-orange'}">${esc(r)}</span></td><td><button class="btn btn-sm btn-danger" onclick="delRole('${em}')">移除</button></td></tr>`).join('');
-  openModal('权限管理',`<div class="notice-bar">角色说明：<b>管理员</b> 拥有全部权限与权限管理入口；<b>法务主管</b> 与 <b>法务专员</b> 权限完全一致，可编辑共享业务数据。各账号的待办事项始终仅本人可见。未登记账号默认为管理员。</div>
+  openModal('权限管理',`<div class="notice-bar">角色说明：<b>管理员</b> 拥有全部权限与权限管理入口；<b>法务主管</b> 与 <b>法务专员</b> 权限完全一致，可编辑共享业务数据。待办事项、对外便签、对内便签始终仅本人可见。未登记账号默认为管理员。</div>
   <table class="tbl"><thead><tr><th>账号邮箱</th><th>角色</th><th>操作</th></tr></thead><tbody>${rows||'<tr><td colspan="3"><div class="empty">暂无登记，所有账号均为管理员</div></td></tr>'}</tbody></table>
   <div class="frm-row" style="margin-top:16px">
    <div class="field"><label>账号邮箱</label><input id="rl-email" placeholder="user@example.com"></div>
@@ -3152,7 +3176,7 @@ function backPrev(){
 function openRoleModal(){
   if(!isAdmin()){toast('仅管理员可管理权限');return}
   const rows=Object.entries(DB.roles||{}).map(([em,r])=>`<tr><td>${esc(em)}</td><td><span class="tag ${r==='管理员'?'tag-blue':r==='法务主管'?'tag-orange':'tag-green'}">${esc(r)}</span></td><td><button class="btn btn-sm btn-danger" onclick="delRole('${esc(em)}')">移除</button></td></tr>`).join('');
-  openModal('权限管理',`<div class="notice-bar"><b>管理员</b>继承法务专员权限，并拥有管理员分组；<b>法务主管</b>可下发任务；<b>法务专员</b>可编辑、上传成果并确认任务。审批异常仅专员与管理员可见。</div>
+  openModal('权限管理',`<div class="notice-bar"><b>管理员</b>继承法务专员权限，并拥有管理员分组；<b>法务主管</b>可下发任务；<b>法务专员</b>可编辑、上传成果并确认任务。审批异常仅专员与管理员可见。待办事项、对外便签、对内便签均按账号独立存储、仅本人可见。</div>
   <table class="tbl"><thead><tr><th>账号邮箱</th><th>角色</th><th>操作</th></tr></thead><tbody>${rows||'<tr><td colspan="3"><div class="empty">暂无登记，未登记账号默认为管理员</div></td></tr>'}</tbody></table>
   <div class="frm-row" style="margin-top:16px">
     <div class="field"><label>账号邮箱</label><input id="rl-email" placeholder="user@example.com"></div>
@@ -3339,13 +3363,13 @@ function showMemoHome(){setMemoTab('out')}
 function showInnerMemoHome(){setMemoTab('in')}
 function memoRecordRows(){
   const rows=[];
-  (DB.memos||[]).forEach(g=>(g.records||[]).forEach(r=>rows.push({scope:'out',groupId:g.id,group:g,record:r})));
+  visibleOutMemos().forEach(g=>(g.records||[]).forEach(r=>rows.push({scope:'out',groupId:g.id,group:g,record:r})));
   return rows;
 }
 function renderMemoList(){
   const wrap=document.getElementById('memoListWrap');if(!wrap)return;
   const q=(document.getElementById('memoOutSearch')?.value||'').trim().toLowerCase();
-  let groups=(DB.memos||[]).filter(g=>{
+  let groups=visibleOutMemos().filter(g=>{
     if(!q)return true;
     return String(g.toWho||'').toLowerCase().includes(q)||(g.records||[]).some(r=>[r.title,plainText(r.content),r.note].join(' ').toLowerCase().includes(q));
   });
@@ -3367,7 +3391,7 @@ function renderMemoList(){
 function renderInnerMemoList(){
   const wrap=document.getElementById('innerMemoListWrap');if(!wrap)return;
   const q=(document.getElementById('memoInSearch')?.value||'').trim().toLowerCase();
-  let groups=(DB.innerMemos||[]).filter(g=>{
+  let groups=visibleInnerMemos().filter(g=>{
     if(!q)return true;
     return innerDateLabel(g.date).toLowerCase().includes(q)||(g.records||[]).some(r=>[r.title,plainText(r.content),r.note].join(' ').toLowerCase().includes(q));
   });
@@ -3386,10 +3410,10 @@ function openMemoEditor(scope,groupId,recordId,prefill){
   const source=prefill||{};
   let group=null,record=null;
   if(scope==='out'){
-    group=groupId?DB.memos.find(g=>g.id===groupId):null;
+    group=groupId?visibleOutMemos().find(g=>g.id===groupId):null;
     record=recordId&&group?group.records.find(r=>r.id===recordId):null;
   }else{
-    group=groupId?DB.innerMemos.find(g=>g.date===groupId):null;
+    group=groupId?visibleInnerMemos().find(g=>g.date===groupId):null;
     record=recordId&&group?group.records.find(r=>r.id===recordId):null;
   }
   const data=record||source;
@@ -3418,6 +3442,7 @@ function cancelMemoEditor(){
 function saveMemoEditor(){
   if(!memoEditCtx)return;
   const {scope,recordId,sourceDate,sourceToWho}=memoEditCtx;
+  const owner=accountOwner();
   const date=val('memoEditDate'),title=val('memoEditTitle'),note=val('memoEditNote');
   const recipient=scope==='out'?val('memoEditRecipient'):'';
   const content=sanitizeRichHtml(document.getElementById('memoEditBody').innerHTML);
@@ -3426,19 +3451,19 @@ function saveMemoEditor(){
   if(!title)return setErr('memoEditTitle','请填写标题');
   if(!plainText(content).trim())return setErr('memoEditBody','请填写便签内容');
   if(scope==='in'){
-    let target=DB.innerMemos.find(g=>g.date===date);
-    if(!target){target={id:'inner-'+uid(),date,records:[]};DB.innerMemos.push(target)}
+    let target=visibleInnerMemos().find(g=>g.date===date);
+    if(!target){target={id:'inner-'+uid(),owner,date,records:[]};DB.innerMemos.push(target)}
     if(recordId){
-      const from=DB.innerMemos.find(g=>g.date===sourceDate);
+      const from=visibleInnerMemos().find(g=>g.date===sourceDate);
       if(from)from.records=from.records.filter(r=>r.id!==recordId);
       if(from&&from!==target&&!from.records.length)DB.innerMemos=DB.innerMemos.filter(g=>g!==from);
     }
     target.records.push({id:recordId||uid(),title,content,note,createdAt:Date.now(),updatedAt:Date.now()});
   }else{
-    let target=DB.memos.find(g=>g.toWho===recipient);
-    if(!target){target={id:uid(),toWho:recipient,createdAt:today(),records:[]};DB.memos.push(target)}
+    let target=visibleOutMemos().find(g=>g.toWho===recipient);
+    if(!target){target={id:uid(),owner,toWho:recipient,createdAt:today(),records:[]};DB.memos.push(target)}
     if(recordId){
-      const from=DB.memos.find(g=>g.id===memoEditCtx.groupId)||DB.memos.find(g=>g.toWho===sourceToWho);
+      const from=visibleOutMemos().find(g=>g.id===memoEditCtx.groupId)||visibleOutMemos().find(g=>g.toWho===sourceToWho);
       if(from)from.records=from.records.filter(r=>r.id!==recordId);
       if(from&&from!==target&&!from.records.length)DB.memos=DB.memos.filter(g=>g!==from);
     }
@@ -3450,7 +3475,7 @@ function saveMemoEditor(){
 function openMemoRecModal(mid,rid){openMemoEditor('out',mid||(curMemo&&curMemo.id)||'',rid)}
 function openInnerNoteModal(ds,rid,prefill){openMemoEditor('in',ds,rid,prefill)}
 function openMemoBoard(id){
-  curMemo=(DB.memos||[]).find(g=>g.id===id);if(!curMemo)return;
+  curMemo=visibleOutMemos().find(g=>g.id===id);if(!curMemo)return;
   document.getElementById('memo-home').classList.add('hidden');
   document.getElementById('memo-pad').classList.add('hidden');
   document.getElementById('memo-inner-detail').classList.add('hidden');
@@ -3470,7 +3495,7 @@ function renderMemoRecs(){
   </div>`).join('')+'</div>':'<div class="empty">暂无记录</div>';
 }
 function openInnerMemoBoard(ds){
-  const g=DB.innerMemos.find(x=>x.date===ds);if(!g)return;
+  const g=visibleInnerMemos().find(x=>x.date===ds);if(!g)return;
   curInnerDate=ds;
   document.getElementById('memo-home').classList.add('hidden');
   document.getElementById('memo-pad').classList.add('hidden');
@@ -3481,7 +3506,7 @@ function openInnerMemoBoard(ds){
   renderInnerNoteList();
 }
 function renderInnerNoteList(){
-  const g=DB.innerMemos.find(x=>x.date===curInnerDate),wrap=document.getElementById('innerNoteList');
+  const g=visibleInnerMemos().find(x=>x.date===curInnerDate),wrap=document.getElementById('innerNoteList');
   if(!g||!wrap)return;
   document.getElementById('innerMemoTitle').textContent=innerDateLabel(g.date);
   const rows=(g.records||[]).slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
@@ -3493,27 +3518,28 @@ function renderInnerNoteList(){
 }
 function deleteMemoRecord(scope,groupId,rid){
   if(!confirm('确定删除这条便签？'))return;
+  const owner=accountOwner();
   if(scope==='in'){
-    const g=DB.innerMemos.find(x=>x.date===groupId);if(g)g.records=g.records.filter(r=>r.id!==rid);
-    DB.innerMemos=DB.innerMemos.filter(g=>g.records.length);
+    const g=visibleInnerMemos().find(x=>x.date===groupId);if(g)g.records=g.records.filter(r=>r.id!==rid);
+    DB.innerMemos=DB.innerMemos.filter(g=>g.records.length||!belongsToAccount(g,owner));
   }else{
-    const g=DB.memos.find(x=>x.id===groupId);if(g)g.records=g.records.filter(r=>r.id!==rid);
-    DB.memos=DB.memos.filter(g=>g.records.length);
+    const g=visibleOutMemos().find(x=>x.id===groupId);if(g)g.records=g.records.filter(r=>r.id!==rid);
+    DB.memos=DB.memos.filter(g=>g.records.length||!belongsToAccount(g,owner));
   }
   save();
   if(scope==='in'){
-    if(!document.getElementById('memo-inner-detail').classList.contains('hidden')&&DB.innerMemos.some(g=>g.date===groupId))renderInnerNoteList();
+    if(!document.getElementById('memo-inner-detail').classList.contains('hidden')&&visibleInnerMemos().some(g=>g.date===groupId))renderInnerNoteList();
     else if(!document.getElementById('memo-inner-detail').classList.contains('hidden'))showInnerMemoHome();
     else renderInnerMemoList();
   }else{
-    if(!document.getElementById('memo-detail').classList.contains('hidden')&&DB.memos.some(g=>g.id===groupId))renderMemoRecs();
+    if(!document.getElementById('memo-detail').classList.contains('hidden')&&visibleOutMemos().some(g=>g.id===groupId))renderMemoRecs();
     else if(!document.getElementById('memo-detail').classList.contains('hidden'))showMemoHome();
     else renderMemoList();
   }
   toast('已删除');
 }
 function copyInnerNoteToTodo(ds,rid){
-  const g=DB.innerMemos.find(x=>x.date===ds),note=g&&g.records.find(r=>r.id===rid);if(!note)return;
+  const g=visibleInnerMemos().find(x=>x.date===ds),note=g&&g.records.find(r=>r.id===rid);if(!note)return;
   const combined=(note.title+'：'+plainText(note.content)).replace(/\s+/g,' ').trim();
   openModal('复制到待办事项',`<div class="notice-bar">将写入你的个人待办事项。</div><div class="field"><label>待办内容</label><div class="txt">${esc(combined)}</div></div><div class="frm-row"><div class="field"><label>日期</label><input id="ct-date" type="date" value="${today()}"></div><div class="field"><label>优先级</label><select id="ct-priority"><option value="normal">一般</option><option value="urgent">紧急</option></select></div></div>`,()=>{
     DB.todos.push({id:uid(),title:combined,date:val('ct-date')||today(),priority:val('ct-priority'),note:'来源：对内便签 '+ds,done:false,owner:todoOwner(),createdAt:Date.now(),doneAt:null});
@@ -3847,7 +3873,7 @@ function buildMsgHTML(){
   visibleTodos().filter(t=>!t.done&&t.date&&t.date>=from&&t.date<=end).forEach(t=>items.push({date:t.date,title:t.title,tag:t.date<start?'逾期':'待办',tagClass:t.date<start?'tag-red':'tag-orange',kind:'todo',today:t.date===start,action:`go('todo');tdSelect('${t.date}')`}));
   dashTasks().filter(t=>(!t.due||t.due===start)||(t.due>=from&&t.due<=end)).forEach(t=>items.push({date:t.due||start,title:plainText(t.title),tag:t.due<start?'任务逾期':'任务',tagClass:t.due<start?'tag-red':'tag-blue',kind:'task',today:!t.due||t.due===start,action:"go('consult')"}));
   (DB.cases||[]).forEach(c=>(c.arrangements||[]).forEach(a=>{if(!a.done&&a.date&&a.date>=from&&a.date<=end)items.push({date:a.date,title:'['+a.type+'] '+a.title,tag:a.date<start?'案件逾期':'案件',tagClass:a.date<start?'tag-red':'tag-gray',kind:'case',today:a.date===start,action:`go('lit');openCase('${c.id}')`})}));
-  (DB.memos||[]).forEach(g=>(g.records||[]).forEach(r=>{if(r.time===start)items.push({date:r.time,title:'致 '+g.toWho+'：'+plainText(r.content),tag:'便签',tagClass:'tag-gray',kind:'memo',today:false,action:"navMemo('out')"})}));
+  visibleOutMemos().forEach(g=>(g.records||[]).forEach(r=>{if(r.time===start)items.push({date:r.time,title:'致 '+g.toWho+'：'+plainText(r.content),tag:'便签',tagClass:'tag-gray',kind:'memo',today:false,action:"navMemo('out')"})}));
   items.sort((a,b)=>(b.today-a.today)||(a.date||'9999').localeCompare(b.date||'9999'));
   return items.length?items.slice(0,12).map(x=>`<div class="msg-item${x.today?' today-pending':''}" onclick="${x.action}"><span class="d">${esc(x.date||'未定')}</span><span class="t">${esc(x.title)}</span><span class="tag ${x.tagClass}">${esc(x.tag)}</span></div>`).join(''):'<div class="msg-none">三日内暂无待办消息</div>';
 }
