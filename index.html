@@ -930,6 +930,45 @@ function visibleInnerMemos(){
   const owner=accountOwner();
   return owner&&Array.isArray(DB&&DB.innerMemos)?DB.innerMemos.filter(m=>belongsToAccount(m,owner)):[];
 }
+const PERSONAL_DATA_CUTOFF='2026-12-01';
+function memoRecordDate(record){
+  return String(record&&record.time||'').slice(0,10);
+}
+function copyLegacySharedMemos(owner){
+  if(!owner||!DB)return false;
+  if(!DB.personalMigrationV2||typeof DB.personalMigrationV2!=='object')DB.personalMigrationV2={};
+  if(DB.personalMigrationV2[owner])return false;
+  let changed=false;
+  (DB.memos||[]).filter(m=>!belongsToAccount(m,owner)).forEach(source=>{
+    const legacy=(source.records||[]).filter(r=>memoRecordDate(r)&&memoRecordDate(r)<PERSONAL_DATA_CUTOFF);
+    if(!legacy.length)return;
+    let target=visibleOutMemos().find(m=>m.toWho===source.toWho);
+    if(!target){
+      target={id:uid(),owner,toWho:source.toWho,createdAt:source.createdAt||today(),records:[]};
+      DB.memos.push(target);changed=true;
+    }
+    legacy.forEach(r=>{
+      const key=[r.time,r.title||'',r.content||'',r.note||''].join('|');
+      const exists=target.records.some(x=>[x.time,x.title||'',x.content||'',x.note||''].join('|')===key);
+      if(!exists){target.records.push({...r,id:uid()});changed=true}
+    });
+  });
+  (DB.innerMemos||[]).filter(m=>!belongsToAccount(m,owner)&&m.date<PERSONAL_DATA_CUTOFF).forEach(source=>{
+    if(!(source.records||[]).length)return;
+    let target=visibleInnerMemos().find(m=>m.date===source.date);
+    if(!target){
+      target={id:'inner-'+uid(),owner,date:source.date,records:[]};
+      DB.innerMemos.push(target);changed=true;
+    }
+    source.records.forEach(r=>{
+      const key=[r.title||'',r.content||'',r.createdAt||0].join('|');
+      const exists=target.records.some(x=>[x.title||'',x.content||'',x.createdAt||0].join('|')===key);
+      if(!exists){target.records.push({...r,id:uid()});changed=true}
+    });
+  });
+  DB.personalMigrationV2[owner]=new Date().toISOString();
+  return true;
+}
 function claimLegacyPersonalData(){
   const owner=todoOwner();if(!owner||!DB)return;
   let changed=false;
@@ -937,6 +976,7 @@ function claimLegacyPersonalData(){
     if(!Array.isArray(DB[key]))return;
     DB[key].forEach(item=>{if(item&&!item.owner){item.owner=owner;changed=true}});
   });
+  if(copyLegacySharedMemos(owner))changed=true;
   if(changed)save();
 }
 function plainText(v){
