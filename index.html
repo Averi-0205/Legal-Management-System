@@ -416,7 +416,7 @@ table.tbl tfoot tr{background:#f4f4f4}
   body.app-active{overflow:hidden}
   #mainSideNav>.nav-item{padding-left:34px}
   #mainSideNav{position:fixed;left:22px;top:22px;bottom:22px;width:236px;min-height:0;max-height:calc(100vh - 44px);z-index:40;overflow-y:auto}
-  #view-dash:not(.hidden),#view-lit:not(.hidden),#view-biz:not(.hidden),#view-fee:not(.hidden),#view-fuping:not(.hidden),#view-memo:not(.hidden),#view-todo:not(.hidden),#view-consult:not(.hidden),#view-business:not(.hidden),#view-approval:not(.hidden),#view-docs:not(.hidden),#view-report:not(.hidden){margin-left:280px;height:100vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+  #view-dash:not(.hidden),#view-lit:not(.hidden),#view-biz:not(.hidden),#view-fee:not(.hidden),#view-fuping:not(.hidden),#view-memo:not(.hidden),#view-todo:not(.hidden),#view-contracts:not(.hidden),#view-consult:not(.hidden),#view-business:not(.hidden),#view-approval:not(.hidden),#view-docs:not(.hidden),#view-report:not(.hidden){margin-left:280px;height:100vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
   #view-dash .glass-shell{grid-template-columns:minmax(0,1fr) 316px;padding:22px;min-height:100vh}
 }
 @media(max-width:820px){
@@ -426,7 +426,7 @@ table.tbl tfoot tr{background:#f4f4f4}
   #mainSideNav .nav-group-toggle{width:100%;padding:9px 11px}
   #mainSideNav .nav-group-body{flex-direction:row;flex-wrap:wrap;margin:2px 0 6px 14px}
   #mainSideNav .nav-subitem{white-space:normal}
-  #view-dash:not(.hidden),#view-lit:not(.hidden),#view-biz:not(.hidden),#view-fee:not(.hidden),#view-fuping:not(.hidden),#view-memo:not(.hidden),#view-todo:not(.hidden),#view-consult:not(.hidden),#view-business:not(.hidden),#view-approval:not(.hidden),#view-docs:not(.hidden),#view-report:not(.hidden){margin-left:0;height:auto;min-height:0;overflow:visible}
+  #view-dash:not(.hidden),#view-lit:not(.hidden),#view-biz:not(.hidden),#view-fee:not(.hidden),#view-fuping:not(.hidden),#view-memo:not(.hidden),#view-todo:not(.hidden),#view-contracts:not(.hidden),#view-consult:not(.hidden),#view-business:not(.hidden),#view-approval:not(.hidden),#view-docs:not(.hidden),#view-report:not(.hidden){margin-left:0;height:auto;min-height:0;overflow:visible}
 }
 
 /* ---------- 任务下发 / 工商管理 / 审批异常 ---------- */
@@ -440,6 +440,15 @@ table.tbl tfoot tr{background:#f4f4f4}
 .task-file-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .task-file-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.34);border:1px solid var(--line);font-size:12px}
 .task-file-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.contract-summary-panel{margin-bottom:16px}
+.contract-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.contract-summary-item{padding:4px 8px;border-right:1px solid var(--line)}
+.contract-summary-item:last-child{border-right:0}
+.contract-summary-item .k{font-size:12px;color:var(--sub)}
+.contract-summary-item .v{font-size:21px;font-weight:700;color:var(--text);margin-top:5px}
+.contract-name{font-weight:700;color:var(--text)}
+.contract-sub{font-size:11.5px;color:var(--sub);margin-top:4px;line-height:1.55}
+@media(max-width:760px){.contract-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.contract-summary-item:nth-child(2){border-right:0}.contract-summary-item:nth-child(-n+2){border-bottom:1px solid var(--line);padding-bottom:10px}}
 .business-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .business-card{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-line);border-radius:18px;padding:20px;box-shadow:var(--shadow);cursor:pointer;transition:.18s;min-height:128px;display:flex;flex-direction:column;justify-content:space-between}
 .business-card:hover{background:var(--glass-hi);transform:translateY(-2px);box-shadow:var(--shadow-lg)}
@@ -504,8 +513,8 @@ table.tbl tfoot tr{background:#f4f4f4}
     <button class="nav-group-toggle" type="button" onclick="toggleNavGroup('todo')"><span class="nav-tri">▶</span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="3.5"/><path d="M3.5 10h17"/><path d="M8 3v4M16 3v4"/></svg><span>待办</span></button>
     <div class="nav-group-body">
       <button class="nav-subitem" type="button" data-v="todo" onclick="go('todo')">待办事项</button>
-      <button class="nav-subitem" type="button" data-v="memo:out" onclick="navMemo('out')">对外便签</button>
-      <button class="nav-subitem" type="button" data-v="memo:in" onclick="navMemo('in')">对内便签</button>
+      <button class="nav-subitem" type="button" data-v="memo:out" data-memo-only onclick="navMemo('out')">对外便签</button>
+      <button class="nav-subitem" type="button" data-v="memo:in" data-memo-only onclick="navMemo('in')">对内便签</button>
     </div>
   </div>
 
@@ -516,6 +525,8 @@ table.tbl tfoot tr{background:#f4f4f4}
       <button class="nav-subitem" type="button" data-v="lit" onclick="go('lit')">诉讼管理</button>
     </div>
   </div>
+
+  <div class="nav-item" data-v="contracts" onclick="go('contracts')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 11h6M9 15h6"/><path d="M9 19h4"/></svg><em style="font-style:normal">商办合同台账</em></div>
 
   <div class="nav-item" data-v="consult" onclick="go('consult')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5a2.5 2.5 0 0 1 2.5-2.5h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><em style="font-style:normal">任务下发</em></div>
 
@@ -796,6 +807,38 @@ table.tbl tfoot tr{background:#f4f4f4}
   </div>
 </div>
 
+<!-- ================= 商办合同台账 ================= -->
+<div id="view-contracts" class="view hidden">
+  <div class="topbar">
+    <span class="link" onclick="backPrev()" aria-label="返回">←</span>
+    <span class="crumb">商办合同台账</span>
+    <span class="spacer"></span>
+    <button class="btn btn-sm btn-primary" onclick="openContractModal()">＋ 新增合同</button>
+  </div>
+  <div class="page">
+    <div class="page-head">
+      <h2>商办合同台账</h2>
+      <input class="search" id="contractKeyword" placeholder="搜索合同编号 / 名称 / 相对方 / 负责人" oninput="renderContracts()">
+      <select class="search" id="contractStatusFilter" style="width:150px" onchange="renderContracts()">
+        <option value="">全部状态</option>
+        <option value="未开始">未开始</option>
+        <option value="履行中">履行中</option>
+        <option value="即将到期">即将到期</option>
+        <option value="已到期">已到期</option>
+        <option value="已终止">已终止</option>
+      </select>
+      <span class="spacer"></span>
+      <button class="btn btn-sm" onclick="exportContractsCsv()">⬇ 导出CSV</button>
+    </div>
+    <div class="panel contract-summary-panel">
+      <div class="panel-bd" id="contractSummary"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-bd" style="padding:0;overflow:auto" id="contractWrap"></div>
+    </div>
+  </div>
+</div>
+
 <!-- ================= 任务下发 ================= -->
 <div id="view-consult" class="view hidden">
   <div class="topbar">
@@ -924,49 +967,51 @@ function visibleTodos(){
 }
 function visibleOutMemos(){
   const owner=accountOwner();
+  if(typeof canUseMemos==='function'&&!canUseMemos())return[];
   return owner&&Array.isArray(DB&&DB.memos)?DB.memos.filter(m=>belongsToAccount(m,owner)):[];
 }
 function visibleInnerMemos(){
   const owner=accountOwner();
+  if(typeof canUseMemos==='function'&&!canUseMemos())return[];
   return owner&&Array.isArray(DB&&DB.innerMemos)?DB.innerMemos.filter(m=>belongsToAccount(m,owner)):[];
 }
-const PERSONAL_DATA_CUTOFF='2026-12-01';
-function memoRecordDate(record){
-  return String(record&&record.time||'').slice(0,10);
-}
-function copyLegacySharedMemos(owner){
-  if(!owner||!DB)return false;
-  if(!DB.personalMigrationV2||typeof DB.personalMigrationV2!=='object')DB.personalMigrationV2={};
-  if(DB.personalMigrationV2[owner])return false;
-  let changed=false;
-  (DB.memos||[]).filter(m=>!belongsToAccount(m,owner)).forEach(source=>{
-    const legacy=(source.records||[]).filter(r=>memoRecordDate(r)&&memoRecordDate(r)<PERSONAL_DATA_CUTOFF);
-    if(!legacy.length)return;
-    let target=visibleOutMemos().find(m=>m.toWho===source.toWho);
+const PERSONAL_DATA_OWNER='15054269818@163.com';
+function consolidateExistingPersonalData(){
+  if(!DB||DB.personalDataConsolidationV3)return false;
+  const owner=PERSONAL_DATA_OWNER;
+  (DB.todos||[]).forEach(item=>{if(item)item.owner=owner});
+  const outMap=new Map();
+  (DB.memos||[]).forEach(group=>{
+    const toWho=String(group&&group.toWho||'').trim();
+    if(!toWho)return;
+    let target=outMap.get(toWho);
     if(!target){
-      target={id:uid(),owner,toWho:source.toWho,createdAt:source.createdAt||today(),records:[]};
-      DB.memos.push(target);changed=true;
+      target={...group,id:group.id||uid(),owner,toWho,records:[]};
+      outMap.set(toWho,target);
     }
-    legacy.forEach(r=>{
-      const key=[r.time,r.title||'',r.content||'',r.note||''].join('|');
-      const exists=target.records.some(x=>[x.time,x.title||'',x.content||'',x.note||''].join('|')===key);
-      if(!exists){target.records.push({...r,id:uid()});changed=true}
+    (group.records||[]).forEach(record=>{
+      const key=[record.time||'',record.title||'',record.content||'',record.note||''].join('|');
+      const exists=target.records.some(x=>[x.time||'',x.title||'',x.content||'',x.note||''].join('|')===key);
+      if(!exists)target.records.push({...record,id:record.id||uid()});
     });
   });
-  (DB.innerMemos||[]).filter(m=>!belongsToAccount(m,owner)&&m.date<PERSONAL_DATA_CUTOFF).forEach(source=>{
-    if(!(source.records||[]).length)return;
-    let target=visibleInnerMemos().find(m=>m.date===source.date);
+  const innerMap=new Map();
+  (DB.innerMemos||[]).forEach(group=>{
+    if(!group||!isDateKey(group.date))return;
+    let target=innerMap.get(group.date);
     if(!target){
-      target={id:'inner-'+uid(),owner,date:source.date,records:[]};
-      DB.innerMemos.push(target);changed=true;
+      target={...group,id:group.id||'inner-'+uid(),owner,date:group.date,records:[]};
+      innerMap.set(group.date,target);
     }
-    source.records.forEach(r=>{
-      const key=[r.title||'',r.content||'',r.createdAt||0].join('|');
+    (group.records||[]).forEach(record=>{
+      const key=[record.title||'',record.content||'',record.createdAt||0].join('|');
       const exists=target.records.some(x=>[x.title||'',x.content||'',x.createdAt||0].join('|')===key);
-      if(!exists){target.records.push({...r,id:uid()});changed=true}
+      if(!exists)target.records.push({...record,id:record.id||uid()});
     });
   });
-  DB.personalMigrationV2[owner]=new Date().toISOString();
+  DB.memos=Array.from(outMap.values());
+  DB.innerMemos=Array.from(innerMap.values());
+  DB.personalDataConsolidationV3={owner,at:new Date().toISOString()};
   return true;
 }
 function claimLegacyPersonalData(){
@@ -974,9 +1019,9 @@ function claimLegacyPersonalData(){
   let changed=false;
   ['todos','memos','innerMemos'].forEach(key=>{
     if(!Array.isArray(DB[key]))return;
-    DB[key].forEach(item=>{if(item&&!item.owner){item.owner=owner;changed=true}});
+    DB[key].forEach(item=>{if(item&&!item.owner){item.owner=PERSONAL_DATA_OWNER;changed=true}});
   });
-  if(copyLegacySharedMemos(owner))changed=true;
+  if(consolidateExistingPersonalData())changed=true;
   if(changed)save();
 }
 function plainText(v){
@@ -1053,6 +1098,7 @@ function seed(){
     clients:[mkc('篮羽球场'),mkc('茜卡'),mkc('世瀛')],
     fees:{regular:[],service:[],hansheng:[],casefee:[]},
     tasks:[],
+    businessContracts:[],
     businessRegistry:[],
     approvalExceptions:[],
     docCategories:['商办','人力资源'],
@@ -1086,6 +1132,15 @@ function ensureShape(){
   if(!Array.isArray(DB.consults))DB.consults=[];
   if(!Array.isArray(DB.tasks))DB.tasks=[];
   DB.tasks.filter(Boolean).forEach(t=>{if(!Array.isArray(t.attachments))t.attachments=[];if(!t.status)t.status=t.done?'done':'todo'});
+  if(!Array.isArray(DB.businessContracts))DB.businessContracts=[];
+  DB.businessContracts=DB.businessContracts.filter(c=>c&&typeof c==='object').map(c=>({
+    id:c.id||uid(),contractNo:String(c.contractNo||''),name:String(c.name||''),
+    counterparty:String(c.counterparty||''),category:String(c.category||'其他'),
+    startDate:String(c.startDate||''),endDate:String(c.endDate||''),
+    amount:Number(c.amount||0),responsible:String(c.responsible||''),
+    status:c.status==='已终止'?'已终止':'履行中',note:String(c.note||''),
+    createdAt:c.createdAt||Date.now(),updatedAt:c.updatedAt||Date.now()
+  }));
   if(!Array.isArray(DB.docCategories))DB.docCategories=['商办','人力资源'];
   DB.docCategories=DB.docCategories.filter(Boolean);
   ['商办','人力资源'].forEach(c=>{if(!DB.docCategories.includes(c))DB.docCategories.push(c)});
@@ -1126,7 +1181,7 @@ function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t
 function caseName(id){const c=DB.cases.find(x=>x.id===id);return c?c.name:'—'}
 
 /* ==================== 视图导航 ==================== */
-const VIEWS=['view-login','view-dash','view-lit','view-biz','view-fee','view-fuping','view-memo','view-todo','view-consult','view-business','view-approval','view-docs','view-report'];
+const VIEWS=['view-login','view-dash','view-lit','view-biz','view-fee','view-fuping','view-memo','view-todo','view-contracts','view-consult','view-business','view-approval','view-docs','view-report'];
 function showAppNav(show){
   const nav=document.getElementById('mainSideNav');
   document.body.classList.toggle('app-active',!!show);
@@ -1143,7 +1198,10 @@ function toggleNavGroup(key){
 }
 function openPrelitNav(){go('biz');enterPrelit();navSet('biz:prelit')}
 function navFee(k){go('fee');openFeeModule(k)}
-function navMemo(t){go('memo');setMemoTab(t)}
+function navMemo(t){
+  if(typeof canUseMemos==='function'&&!canUseMemos()){toast('法务主管仅可使用待办事项');go('todo');return}
+  go('memo');setMemoTab(t);
+}
 /* 返回上一级：详情页→列表页→工作台 */
 function backPrev(){
   if(!document.getElementById('view-business').classList.contains('hidden')&&!document.getElementById('business-detail').classList.contains('hidden')){showBusinessHome();return}
@@ -1181,6 +1239,7 @@ function go(v){
   if(v==='fuping'){showFpHome();}
   if(v==='memo'){setMemoTab('out');}
   if(v==='todo'){tdFocusAvailableDate();renderTodos();}
+  if(v==='contracts')renderContracts();
   if(v==='consult'){renderConsults();}
   if(v==='business'){showBusinessHome();}
   if(v==='approval'){
@@ -1309,6 +1368,9 @@ function dashSearch(q){
     if(hit(r.title)||hit(r.content))res.push({t:'便签',tag:'tag-gray',txt:innerDateLabel(g.date)+'：'+(r.title||r.content).slice(0,30),go:"navMemo('in');openInnerMemoBoard('"+g.date+"')"});
   }));
   ['2769','2779'].forEach(pl=>{(DB.fuping[pl]||[]).forEach(m=>{if(hit(m.name))res.push({t:'富平99',tag:'tag-blue',txt:m.name,go:"go('fuping');openPlot('"+pl+"');openFpMod('"+m.id+"')"})})});
+  (DB.businessContracts||[]).forEach(c=>{
+    if(hit(c.contractNo)||hit(c.name)||hit(c.counterparty)||hit(c.responsible))res.push({t:'合同',tag:'tag-blue',txt:(c.contractNo?c.contractNo+' · ':'')+c.name,go:"go('contracts');document.getElementById('contractKeyword').value='';"});
+  });
   taskListForView().forEach(t=>{if(hit(t.title)||hit(plainText(t.content))||hit(t.assignee))res.push({t:'任务',tag:'tag-orange',txt:plainText(t.title),go:"go('consult')"})});
   (DB.docFiles||[]).forEach(d=>{if(hit(d.name))res.push({t:'文书',tag:'tag-gray',txt:d.name,go:"go('docs')"})});
   const top=res.slice(0,8);
@@ -2597,6 +2659,7 @@ function downloadFeeTemplate(){
 /* ==================== 备忘录双页签 ==================== */
 let curInnerDate='',ocrImageFile=null,ocrRunning=false,ocrLibPromise=null;
 function setMemoTab(t){
+  if(!canUseMemos()){toast('法务主管仅可使用待办事项');go('todo');return}
   document.getElementById('mtab-out').classList.toggle('on',t==='out');
   document.getElementById('mtab-in').classList.toggle('on',t==='in');
   document.getElementById('memoAddBtn').classList.toggle('hidden',t!=='out');
@@ -3101,7 +3164,7 @@ function applyRole(){
 function openRoleModal(){
   if(curRole()!=='管理员'){toast('仅管理员可管理权限');return}
   const rows=Object.entries(DB.roles||{}).map(([em,r])=>`<tr><td>${esc(em)}</td><td><span class="tag ${r==='管理员'?'tag-blue':r==='法务主管'?'tag-green':'tag-orange'}">${esc(r)}</span></td><td><button class="btn btn-sm btn-danger" onclick="delRole('${em}')">移除</button></td></tr>`).join('');
-  openModal('权限管理',`<div class="notice-bar">角色说明：<b>管理员</b> 拥有全部权限与权限管理入口；<b>法务主管</b> 与 <b>法务专员</b> 权限完全一致，可编辑共享业务数据。待办事项、对外便签、对内便签始终仅本人可见。未登记账号默认为管理员。</div>
+  openModal('权限管理',`<div class="notice-bar">角色说明：<b>管理员</b> 拥有全部权限与权限管理入口；<b>法务专员</b> 可使用待办事项及对内/对外便签；<b>法务主管</b> 仅使用待办事项。三类个人数据均按账号隔离。未登记账号默认为管理员。</div>
   <table class="tbl"><thead><tr><th>账号邮箱</th><th>角色</th><th>操作</th></tr></thead><tbody>${rows||'<tr><td colspan="3"><div class="empty">暂无登记，所有账号均为管理员</div></td></tr>'}</tbody></table>
   <div class="frm-row" style="margin-top:16px">
    <div class="field"><label>账号邮箱</label><input id="rl-email" placeholder="user@example.com"></div>
@@ -3161,6 +3224,7 @@ function viewRole(){
   if(isAdmin()&&sessionStorage.getItem('lms_view_as')==='supervisor')return'法务主管';
   return actualRole();
 }
+function canUseMemos(){return ['管理员','法务专员'].includes(viewRole())}
 function isSupervisorView(){return viewRole()==='法务主管'}
 function toggleAdminView(){
   if(!isAdmin())return;
@@ -3177,6 +3241,7 @@ function applyRole(){
   const ag=document.getElementById('navAdminGroup');if(ag)ag.classList.toggle('hidden',!admin);
   const ab=document.getElementById('navApprovalBtn');if(ab)ab.classList.toggle('hidden',role==='法务主管');
   const tb=document.getElementById('taskAssignBtn');if(tb)tb.classList.toggle('hidden',role!=='法务主管');
+  document.querySelectorAll('[data-memo-only]').forEach(el=>el.classList.toggle('hidden',!canUseMemos()));
   const sw=document.getElementById('navSwitchViewBtn');if(sw)sw.textContent=role==='法务主管'?'切回管理员界面':'切换法务主管界面';
   const who=document.getElementById('whoName');
   if(who){
@@ -3186,6 +3251,8 @@ function applyRole(){
   }
   const av=document.getElementById('view-approval');
   if(role==='法务主管'&&av&&!av.classList.contains('hidden'))setTimeout(()=>go('dash'),0);
+  const mv=document.getElementById('view-memo');
+  if(!canUseMemos()&&mv&&!mv.classList.contains('hidden'))setTimeout(()=>go('todo'),0);
 }
 function navSet(v){
   const nav=document.getElementById('mainSideNav');if(!nav)return;
@@ -3196,6 +3263,7 @@ function navSet(v){
 }
 function go(v){
   if(v==='approval'&&viewRole()==='法务主管'){toast('当前界面无权查看审批异常');v='dash'}
+  if(v==='memo'&&!canUseMemos()){toast('法务主管仅可使用待办事项');v='todo'}
   VIEWS.forEach(id=>{const el=document.getElementById(id);if(el)el.classList.add('hidden')});
   const next=document.getElementById('view-'+v);if(!next)return;
   next.classList.remove('hidden');next.scrollTop=0;
@@ -3207,6 +3275,7 @@ function go(v){
   if(v==='fuping')showFpHome();
   if(v==='memo')setMemoTab('out');
   if(v==='todo'){tdFocusAvailableDate();renderTodos();}
+  if(v==='contracts')renderContracts();
   if(v==='consult')renderTasks();
   if(v==='business')showBusinessHome();
   if(v==='approval')renderApprovalExceptions();
@@ -3238,7 +3307,7 @@ function backPrev(){
 function openRoleModal(){
   if(!isAdmin()){toast('仅管理员可管理权限');return}
   const rows=Object.entries(DB.roles||{}).map(([em,r])=>`<tr><td>${esc(em)}</td><td><span class="tag ${r==='管理员'?'tag-blue':r==='法务主管'?'tag-orange':'tag-green'}">${esc(r)}</span></td><td><button class="btn btn-sm btn-danger" onclick="delRole('${esc(em)}')">移除</button></td></tr>`).join('');
-  openModal('权限管理',`<div class="notice-bar"><b>管理员</b>继承法务专员权限，并拥有管理员分组；<b>法务主管</b>可下发任务；<b>法务专员</b>可编辑、上传成果并确认任务。审批异常仅专员与管理员可见。待办事项、对外便签、对内便签均按账号独立存储、仅本人可见。</div>
+  openModal('权限管理',`<div class="notice-bar"><b>管理员</b>继承法务专员权限，并拥有管理员分组；<b>法务主管</b>可下发任务，但仅使用待办事项；<b>法务专员</b>可使用三类个人事项，并编辑、上传成果和确认任务。审批异常仅专员与管理员可见。</div>
   <table class="tbl"><thead><tr><th>账号邮箱</th><th>角色</th><th>操作</th></tr></thead><tbody>${rows||'<tr><td colspan="3"><div class="empty">暂无登记，未登记账号默认为管理员</div></td></tr>'}</tbody></table>
   <div class="frm-row" style="margin-top:16px">
     <div class="field"><label>账号邮箱</label><input id="rl-email" placeholder="user@example.com"></div>
@@ -3253,6 +3322,90 @@ function addRole(){
 function delRole(em){
   if(!isAdmin())return;
   delete DB.roles[em];save();closeModal();applyRole();if(isAdmin())openRoleModal();toast('已移除');
+}
+
+/* ---------- 商办合同台账 ---------- */
+const CONTRACT_CATEGORIES=['租赁','物业服务','采购','服务','人力资源','其他'];
+function contractStatus(contract){
+  if(contract.status==='已终止')return {name:'已终止',cls:'tag-gray'};
+  const todayKey=today();
+  if(contract.startDate&&contract.startDate>todayKey)return {name:'未开始',cls:'tag-blue'};
+  if(!contract.endDate)return {name:'履行中',cls:'tag-green'};
+  const days=Math.ceil((new Date(contract.endDate+'T00:00:00')-new Date(todayKey+'T00:00:00'))/86400000);
+  if(days<0)return {name:'已到期',cls:'tag-red'};
+  if(days<=30)return {name:'即将到期',cls:'tag-orange'};
+  return {name:'履行中',cls:'tag-green'};
+}
+function renderContracts(){
+  const wrap=document.getElementById('contractWrap');if(!wrap)return;
+  const q=(document.getElementById('contractKeyword')?.value||'').trim().toLowerCase();
+  const filter=document.getElementById('contractStatusFilter')?.value||'';
+  const all=(DB.businessContracts||[]).map(c=>({...c,displayStatus:contractStatus(c)}));
+  const list=all.filter(c=>{
+    if(filter&&c.displayStatus.name!==filter)return false;
+    if(!q)return true;
+    return [c.contractNo,c.name,c.counterparty,c.category,c.responsible,c.note].join(' ').toLowerCase().includes(q);
+  }).sort((a,b)=>(a.endDate||'9999').localeCompare(b.endDate||'9999')||a.name.localeCompare(b.name,'zh-CN'));
+  const summary=document.getElementById('contractSummary');
+  if(summary){
+    const count=name=>all.filter(c=>c.displayStatus.name===name).length;
+    summary.innerHTML='<div class="contract-summary">'
+      +`<div class="contract-summary-item"><div class="k">合同总数</div><div class="v">${all.length}</div></div>`
+      +`<div class="contract-summary-item"><div class="k">履行中</div><div class="v">${count('履行中')+count('未开始')}</div></div>`
+      +`<div class="contract-summary-item"><div class="k">30日内到期</div><div class="v">${count('即将到期')}</div></div>`
+      +`<div class="contract-summary-item"><div class="k">已到期 / 已终止</div><div class="v">${count('已到期')+count('已终止')}</div></div></div>`;
+  }
+  let html='<table class="tbl"><colgroup><col style="width:13%"><col style="width:20%"><col style="width:16%"><col style="width:11%"><col style="width:12%"><col style="width:10%"><col style="width:10%"><col style="width:8%"></colgroup>';
+  html+='<thead><tr><th>合同编号</th><th>合同名称 / 相对方</th><th>合同类型</th><th>合同期限</th><th>金额</th><th>负责人</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+  if(!list.length)html+='<tr><td colspan="8"><div class="empty">当前筛选下暂无合同记录</div></td></tr>';
+  list.forEach(c=>{
+    html+=`<tr><td>${esc(c.contractNo||'—')}</td><td><div class="contract-name">${esc(c.name)}</div><div class="contract-sub">${esc(c.counterparty||'—')}</div></td><td>${esc(c.category||'其他')}</td><td style="white-space:nowrap">${esc(c.startDate||'—')}<br><span class="contract-sub">至 ${esc(c.endDate||'—')}</span></td><td class="num">${money(c.amount)}</td><td>${esc(c.responsible||'—')}</td><td><span class="tag ${c.displayStatus.cls}">${esc(c.displayStatus.name)}</span></td><td style="white-space:nowrap"><button class="btn btn-sm" onclick="openContractModal('${c.id}')">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteContract('${c.id}')">删除</button></td></tr>`;
+  });
+  wrap.innerHTML=html+'</tbody></table>';
+}
+function openContractModal(id){
+  const old=id?DB.businessContracts.find(c=>c.id===id):null;
+  const end=new Date();end.setDate(end.getDate()+365);
+  const c=old||{contractNo:'',name:'',counterparty:'',category:'租赁',startDate:today(),endDate:tdFmt(end),amount:0,responsible:accountOwner(),status:'履行中',note:''};
+  const categoryOptions=CONTRACT_CATEGORIES.map(x=>`<option${x===c.category?' selected':''}>${x}</option>`).join('');
+  openModal(old?'编辑合同':'新增合同',`<div class="frm-row">
+    <div class="field"><label>合同编号</label><input id="ct-no" maxlength="60" value="${esc(c.contractNo)}" placeholder="可选"></div>
+    <div class="field"><label>合同类型 *</label><select id="ct-category">${categoryOptions}</select></div>
+    <div class="field full"><label>合同名称 *</label><input id="ct-name" maxlength="120" value="${esc(c.name)}" placeholder="请输入合同名称"></div>
+    <div class="field full"><label>合同相对方 *</label><input id="ct-counterparty" maxlength="120" value="${esc(c.counterparty)}" placeholder="公司 / 个人名称"></div>
+    <div class="field"><label>开始日期 *</label><input id="ct-start" type="date" value="${esc(c.startDate)}"></div>
+    <div class="field"><label>到期日期 *</label><input id="ct-end" type="date" value="${esc(c.endDate)}"></div>
+    <div class="field"><label>合同金额（元）</label><input id="ct-amount" type="number" min="0" step="0.01" value="${Number(c.amount||0)}"></div>
+    <div class="field"><label>负责人</label><input id="ct-responsible" maxlength="80" value="${esc(c.responsible)}"></div>
+    <div class="field"><label>合同状态</label><select id="ct-status"><option${c.status!=='已终止'?' selected':''}>履行中</option><option${c.status==='已终止'?' selected':''}>已终止</option></select></div>
+    <div class="field full"><label>备注</label><textarea id="ct-note" style="min-height:100px" placeholder="付款节点、续签条件或其他说明">${esc(c.note)}</textarea></div>
+  </div>`,()=>{
+    const contractNo=val('ct-no'),name=val('ct-name'),counterparty=val('ct-counterparty'),startDate=val('ct-start'),endDate=val('ct-end');
+    if(!name)return setErr('ct-name','请填写合同名称');
+    if(!counterparty)return setErr('ct-counterparty','请填写合同相对方');
+    if(!isDateKey(startDate))return setErr('ct-start','请选择开始日期');
+    if(!isDateKey(endDate))return setErr('ct-end','请选择到期日期');
+    if(endDate<startDate)return setErr('ct-end','到期日期不能早于开始日期');
+    if(contractNo&&DB.businessContracts.some(x=>x.id!==id&&String(x.contractNo||'').trim()===contractNo))return setErr('ct-no','合同编号已存在');
+    const obj={id:id||uid(),contractNo,name,counterparty,category:val('ct-category')||'其他',startDate,endDate,amount:Number(val('ct-amount'))||0,responsible:val('ct-responsible'),status:val('ct-status'),note:val('ct-note'),createdAt:old?old.createdAt:Date.now(),updatedAt:Date.now()};
+    if(old)Object.assign(old,obj);else DB.businessContracts.push(obj);
+    save();renderContracts();toast(old?'合同已更新':'合同已新增');return true;
+  },'保存合同');
+}
+function deleteContract(id){
+  const c=DB.businessContracts.find(x=>x.id===id);if(!c)return;
+  if(!confirm('确定删除合同“'+c.name+'”？'))return;
+  DB.businessContracts=DB.businessContracts.filter(x=>x.id!==id);save();renderContracts();toast('合同已删除');
+}
+function exportContractsCsv(){
+  const rows=(DB.businessContracts||[]).map(c=>{
+    const status=contractStatus(c).name;
+    return [c.contractNo,c.name,c.counterparty,c.category,c.startDate,c.endDate,c.amount,c.responsible,status,c.note];
+  });
+  if(!rows.length){toast('暂无合同数据可导出');return}
+  const head=['合同编号','合同名称','相对方','合同类型','开始日期','到期日期','金额','负责人','状态','备注'];
+  tdDownload('商办合同台账_'+today()+'.csv','﻿'+[head].concat(rows).map(row=>row.map(tdCsvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8');
+  toast('合同台账已导出');
 }
 
 /* ---------- 任务下发 ---------- */
@@ -3407,6 +3560,7 @@ document.addEventListener('mouseup',e=>{
   if(ed){activeRichEditor=ed;setTimeout(()=>{rememberRichSelection();if(lastRichRange)showRichToolbarAt(e.clientX,e.clientY)},0)}
 });
 function setMemoTab(t){
+  if(!canUseMemos()){toast('法务主管仅可使用待办事项');go('todo');return}
   document.getElementById('mtab-out')?.classList.toggle('on',t==='out');
   document.getElementById('mtab-in')?.classList.toggle('on',t==='in');
   document.getElementById('memoAddBtn')?.classList.toggle('hidden',t!=='out');
