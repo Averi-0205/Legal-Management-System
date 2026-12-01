@@ -1140,7 +1140,7 @@ function go(v){
   if(v==='fee'){showFeeHome();}
   if(v==='fuping'){showFpHome();}
   if(v==='memo'){setMemoTab('out');}
-  if(v==='todo'){renderTodos();}
+  if(v==='todo'){tdFocusAvailableDate();renderTodos();}
   if(v==='consult'){renderConsults();}
   if(v==='business'){showBusinessHome();}
   if(v==='approval'){
@@ -2109,7 +2109,28 @@ function tdPad(n){return String(n).padStart(2,'0')}
 function tdFmt(d){return d.getFullYear()+'-'+tdPad(d.getMonth()+1)+'-'+tdPad(d.getDate())}
 function tdToday(){return tdFmt(new Date())}
 function tdFmtTime(ts){if(!ts)return'';const d=new Date(ts);return tdFmt(d)+' '+tdPad(d.getHours())+':'+tdPad(d.getMinutes())}
+function tdPreferredVisibleDate(){
+  const today=tdToday();
+  const list=visibleTodos().filter(t=>isDateKey(t.date));
+  if(list.some(t=>t.date===today))return today;
+  const pending=list.filter(t=>!t.done);
+  const overdue=pending.filter(t=>t.date<today).sort((a,b)=>b.date.localeCompare(a.date))[0];
+  if(overdue)return overdue.date;
+  const upcoming=pending.filter(t=>t.date>today).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  if(upcoming)return upcoming.date;
+  return list.slice().sort((a,b)=>b.date.localeCompare(a.date))[0]?.date||today;
+}
+function tdFocusAvailableDate(){
+  const list=visibleTodos();
+  if(!list.length||list.some(t=>t.date===tdSelDate))return;
+  const ds=tdPreferredVisibleDate();
+  if(!isDateKey(ds)||ds===tdSelDate)return;
+  tdSelDate=ds;
+  const d=new Date(ds+'T00:00:00');
+  tdYear=d.getFullYear();tdMonth=d.getMonth();
+}
 function openTodoModal(){
+  tdFocusAvailableDate();
   DB.todoMin=false;save();renderTodos();
   document.getElementById('todoMask').classList.remove('hidden');
   document.getElementById('todoFab').classList.add('hidden');
@@ -3145,7 +3166,7 @@ function go(v){
   if(v==='fee')showFeeHome();
   if(v==='fuping')showFpHome();
   if(v==='memo')setMemoTab('out');
-  if(v==='todo')renderTodos();
+  if(v==='todo'){tdFocusAvailableDate();renderTodos();}
   if(v==='consult')renderTasks();
   if(v==='business')showBusinessHome();
   if(v==='approval')renderApprovalExceptions();
