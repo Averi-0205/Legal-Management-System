@@ -1516,7 +1516,28 @@ function storageErrorMessage(err){
   if(/bucket not found|not found/i.test(msg))return '存储桶 legal-files 不存在或当前账号无权访问';
   if(/row-level security|permission|unauthorized|jwt|policy/i.test(msg))return 'Storage 权限不足，请检查 legal-files 桶的登录用户策略';
   if(/too large|payload|413/i.test(msg))return '文件超过 Supabase Storage 限制';
+  if(/invalid key/i.test(msg))return '文件存储路径不合法，请刷新页面后重试';
   return msg;
+}
+function storageSafeSegment(value,fallback){
+  const raw=String(value||'').normalize('NFKD');
+  let safe=raw.replace(/[^\x00-\x7F]/g,'-').replace(/[^A-Za-z0-9._-]+/g,'-').replace(/-+/g,'-').replace(/^[._-]+|[._-]+$/g,'').toLowerCase();
+  if(!safe){
+    let hash=2166136261;
+    for(let i=0;i<raw.length;i++){hash^=raw.charCodeAt(i);hash=Math.imul(hash,16777619)>>>0}
+    safe=(fallback||'item')+'-'+hash.toString(36);
+  }
+  return safe.slice(0,80);
+}
+function storageFolderPath(folder){
+  const parts=String(folder||'common').split('/').filter(Boolean);
+  return (parts.length?parts:['common']).map((part,i)=>storageSafeSegment(part,i===0?'folder':'item')).join('/');
+}
+function storageSafeFileName(name){
+  const original=String(name||'file');
+  const ext=fileExt(original).replace(/[^a-z0-9]/g,'').slice(0,12);
+  const stem=ext?original.slice(0,-(ext.length+1)):original;
+  return storageSafeSegment(stem,'file')+(ext?'.'+ext:'');
 }
 async function uploadLegalFile(file,folder,allowedExts){
   const ext=fileExt(file.name);
@@ -1524,8 +1545,8 @@ async function uploadLegalFile(file,folder,allowedExts){
   if(!sb)throw new Error('Supabase 尚未初始化');
   const sessionResult=await sb.auth.getSession();
   if(!sessionResult||!sessionResult.data||!sessionResult.data.session)throw new Error('登录会话已失效，请重新登录后再上传');
-  const safeName=String(file.name||'file').replace(/[^\w.\-\u4e00-\u9fa5]+/g,'_').slice(-100);
-  const path=(folder||'common')+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'-'+safeName;
+  const safeName=storageSafeFileName(file.name);
+  const path=storageFolderPath(folder)+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'-'+safeName;
   const up=await sb.storage.from(FILE_BUCKET).upload(path,file,{upsert:false});
   if(up.error)throw new Error(storageErrorMessage(up.error));
   return {path,name:file.name,ext,size:file.size,type:file.type||'',time:new Date().toLocaleString('zh-CN')};
