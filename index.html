@@ -636,6 +636,23 @@ table.tbl tbody tr:last-child td:last-child{border-bottom-right-radius:15px}
 #litListWrap table.tbl{min-width:1180px;table-layout:fixed}
 #litListWrap table.tbl th,#litListWrap table.tbl td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #litListWrap .lit-case-link{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#litListWrap .lit-case-row{cursor:pointer}
+@media(hover:hover){#litListWrap .lit-case-row:hover td{background:rgba(235,237,252,.82)}}
+.case-module-panel{margin-bottom:16px}
+.case-module-content{font-size:13.5px;line-height:1.85;color:var(--text);white-space:pre-wrap;word-break:break-word;min-height:64px;padding:14px 16px;border:1px solid rgba(255,255,255,.74);border-radius:15px;background:rgba(255,255,255,.36)}
+.case-folder-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.case-folder-card{display:flex;align-items:center;gap:14px;padding:18px;border:1px solid rgba(255,255,255,.78);border-radius:18px;background:rgba(255,255,255,.46);box-shadow:0 8px 24px rgba(77,82,126,.055);cursor:pointer;transition:.18s}
+.case-folder-card:hover{transform:translateY(-2px);background:rgba(255,255,255,.7);box-shadow:0 14px 30px rgba(77,82,126,.09)}
+.case-folder-icon{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:rgba(106,111,214,.12);color:var(--primary);font-size:22px;flex:none}
+.case-folder-card .main{flex:1;min-width:0}
+.case-folder-card h4{font-size:14.5px;margin-bottom:5px}
+.case-folder-card p{font-size:11.5px;color:var(--sub);line-height:1.55}
+.case-library-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.case-library-bar h3{font-size:18px}
+.process-node-files{margin:8px 0 0 25px;display:flex;flex-wrap:wrap;gap:6px}
+.process-node-file{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:9px;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.76);font-size:10.5px;color:var(--sub);max-width:260px}
+.process-node-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:760px){.case-folder-grid{grid-template-columns:1fr}}
 .mobile-keep,.info-block .txt,.timeline .tl-note{background:rgba(255,255,255,.4);border-color:rgba(255,255,255,.68);border-radius:15px}
 .modal{background:rgba(248,249,253,.87);border-radius:24px;box-shadow:0 26px 80px rgba(43,48,78,.19)}
 .modal-hd .x{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:50%;padding:0;background:rgba(255,255,255,.5)}
@@ -1574,7 +1591,8 @@ async function previewSharedFile(meta,title){
 
 function seed(){
   const mk=(name)=>({id:uid(),name,caseNo:'',court:'',role:'原告',oppo:'',amount:0,status:'诉前',filingDate:'',summary:'',
-    process:[],costs:[],materials:[],arrangements:[]});
+    caseBackground:'',litigationRequest:'',causeAvoidance:'',result:'',resultNote:'',
+    process:[],costs:[],materials:[],otherMaterials:[],arrangements:[],execNotes:[],execPays:[]});
   const mkc=(name)=>({id:uid(),name,contractStart:'',contractEnd:'',rent:0,payMethod:'',deposit:0,performance:'',
     materials:[],problems:[],analysis:'',prep:{need:false,note:''}});
   return {
@@ -1678,7 +1696,28 @@ function ensureShape(){
   });
   if(!Array.isArray(DB.docFiles))DB.docFiles=[];
   DB.docFiles.forEach(f=>{if(!f.category)f.category=DB.docCategories[0]||'商办';if(!Array.isArray(f.comments))f.comments=[]});
-  (DB.cases||[]).forEach(c=>{if(!Array.isArray(c.execNotes))c.execNotes=[];if(!Array.isArray(c.execPays))c.execPays=[];if(c.result===undefined)c.result='';if(c.resultNote===undefined)c.resultNote=''});
+  (DB.cases||[]).forEach(c=>{
+    if(!Array.isArray(c.process))c.process=[];
+    if(!Array.isArray(c.costs))c.costs=[];
+    if(!Array.isArray(c.materials))c.materials=[];
+    if(!Array.isArray(c.otherMaterials))c.otherMaterials=[];
+    if(!Array.isArray(c.arrangements))c.arrangements=[];
+    if(!Array.isArray(c.execNotes))c.execNotes=[];
+    if(!Array.isArray(c.execPays))c.execPays=[];
+    if(c.result===undefined)c.result='';
+    if(c.resultNote===undefined)c.resultNote='';
+    if(c.caseBackground===undefined)c.caseBackground=c.summary||'';
+    if(c.litigationRequest===undefined)c.litigationRequest='';
+    if(c.causeAvoidance===undefined)c.causeAvoidance='';
+    c.process.forEach(p=>{
+      if(p&&!p.id)p.id=uid();
+      if(!p||!Array.isArray(p.files))return;
+      p.files.forEach(file=>{
+        if(!file||!file.id||c.otherMaterials.some(x=>x.id===file.id))return;
+        c.otherMaterials.push({...file,processNodeId:p.id,source:'process',sourceNodeTitle:p.title||''});
+      });
+    });
+  });
   migrateTodos();
   if(typeof DB.todoMin!=='boolean')DB.todoMin=false;
 }
@@ -1919,8 +1958,8 @@ function val(id){return document.getElementById(id).value.trim()}
 function setErr(id,msg){const e=document.getElementById(id);e.style.borderColor='var(--red)';toast(msg);return false}
 
 /* ==================== 诉讼管理 ==================== */
-const LIT_TABS=[['overview','案件总览'],['detail','案件详情'],['process','案件进程'],['cost','案件费用'],['arrange','相关安排'],['review','复盘与执行']];
-let curCase=null, litTab='overview';
+const LIT_TABS=[['overview','案件总览'],['process','案件进程'],['cost','案件费用'],['arrange','相关安排'],['review','复盘']];
+let curCase=null,litTab='overview',litFolderMode='';
 
 function nextHearingForCase(c){
   const todayKey=tdToday();
@@ -1945,11 +1984,12 @@ function renderLitList(){
   list.forEach(c=>{
     const hearing=nextHearingForCase(c);
     const caseNo=c.caseNo||'—',court=c.court||'—',role=c.role||'—';
-    html+=`<tr><td title="${esc(c.name)}"><span class="link lit-case-link" onclick="openCase('${c.id}')">${esc(c.name)}</span></td><td title="${esc(caseNo)}">${esc(caseNo)}</td><td title="${esc(court)}">${esc(court)}</td><td><span class="tag ${stageColor[c.status]||'tag-gray'}">${esc(c.status)}</span></td><td class="${hearing==='待定'?'sub':''}" title="${esc(hearing)}">${esc(hearing)}</td><td title="${esc(role)}">${esc(role)}</td><td class="num" title="${money(c.amount)} 元">${money(c.amount)}</td></tr>`;
+    html+=`<tr class="lit-case-row" onclick="openCase('${c.id}')"><td title="${esc(c.name)}"><span class="link lit-case-link">${esc(c.name)}</span></td><td title="${esc(caseNo)}">${esc(caseNo)}</td><td title="${esc(court)}">${esc(court)}</td><td><span class="tag ${stageColor[c.status]||'tag-gray'}">${esc(c.status)}</span></td><td class="${hearing==='待定'?'sub':''}" title="${esc(hearing)}">${esc(hearing)}</td><td title="${esc(role)}">${esc(role)}</td><td class="num" title="${money(c.amount)} 元">${money(c.amount)}</td></tr>`;
   });
   document.getElementById('litListWrap').innerHTML=html+'</tbody></table>';
 }
 function showLitList(){
+  litFolderMode='';
   document.getElementById('lit-list-page').classList.remove('hidden');
   document.getElementById('lit-detail-page').classList.add('hidden');
   document.getElementById('lit-crumb2').textContent='/ 案件总览';document.getElementById('litAddBtn').classList.remove('hidden');
@@ -1961,17 +2001,19 @@ function openCase(id){
   document.getElementById('lit-detail-page').classList.remove('hidden');
   document.getElementById('lit-crumb2').textContent='/ '+curCase.name;
   document.getElementById('litAddBtn').classList.add('hidden');
-  litTab='overview'; renderLitDetail();
+  litTab='overview';litFolderMode='';renderLitDetail();
   window.scrollTo(0,0);
 }
 function renderLitDetail(){
   const c=curCase;
   document.getElementById('litDetailName').textContent=c.name;
   document.getElementById('litDetailTag').innerHTML=`<span class="tag tag-blue">${esc(c.status)}</span>`;
-  document.getElementById('litTabs').innerHTML=LIT_TABS.map(t=>`<div class="tab ${litTab===t[0]?'on':''}" onclick="litTab='${t[0]}';renderLitDetail()">${t[1]}</div>`).join('');
+  const tabs=document.getElementById('litTabs');
+  tabs.classList.toggle('hidden',!!litFolderMode);
+  tabs.innerHTML=litFolderMode?'':LIT_TABS.map(t=>`<div class="tab ${litTab===t[0]?'on':''}" onclick="litFolderMode='';litTab='${t[0]}';renderLitDetail()">${t[1]}</div>`).join('');
   const B=document.getElementById('litTabBody');
-  if(litTab==='overview')B.innerHTML=litOverview(c);
-  else if(litTab==='detail'){B.innerHTML=litDetail(c);bindDropzone(c);}
+  if(litFolderMode)B.innerHTML=litFileLibrary(c,litFolderMode);
+  else if(litTab==='overview')B.innerHTML=litOverview(c);
   else if(litTab==='process')B.innerHTML=litProcess(c);
   else if(litTab==='cost')B.innerHTML=litCost(c);
   else if(litTab==='arrange')B.innerHTML=litArrange(c);
@@ -1979,63 +2021,105 @@ function renderLitDetail(){
 }
 function infoCell(k,v,cls){return `<div class="info-item"><div class="k">${k}</div><div class="v ${cls||''}">${v===''||v==null?'—':v}</div></div>`}
 function litOverview(c){
-  return `<div class="panel"><div class="panel-hd"><h3>案件基本信息</h3><span class="spacer"></span><button class="btn btn-sm" onclick="openCaseModal('${c.id}')">✎ 编辑</button></div>
-  <div class="panel-bd"><div class="info-grid">
-  ${infoCell('案件名称',esc(c.name))}${infoCell('案号',esc(c.caseNo))}${infoCell('受理法院',esc(c.court))}${infoCell('我方角色',esc(c.role))}
-  ${infoCell('对方当事人',esc(c.oppo))}${infoCell('案件状态',`<span class="tag tag-blue">${esc(c.status)}</span>`)}${infoCell('立案日期',esc(c.filingDate))}${infoCell('争议标的额（元）',`<span class="num">${money(c.amount)}</span>`)}
-  </div>
-  <div class="info-block" style="margin-top:18px"><h4>案情简介</h4><div class="txt">${esc(c.summary)||'—'}</div></div>
-  <div class="info-grid" style="grid-template-columns:repeat(4,1fr)">
-  ${infoCell('进程节点数',c.process.length,'num')}${infoCell('费用合计（元）',`<span class="num">${money(c.costs.reduce((s,x)=>s+Number(x.amount||0),0))}</span>`)}${infoCell('材料份数',c.materials.length,'num')}${infoCell('待办安排',c.arrangements.filter(a=>!a.done).length,'num')}
-  </div></div></div>`;
+  const otherFiles=c.otherMaterials||[];
+  return `${litDetail(c)}
+  <section class="panel case-module-panel"><div class="panel-hd"><h3>案件背景</h3><span class="spacer"></span><button class="btn btn-sm" onclick="openCaseTextModal('background')">✎ 编辑</button></div><div class="panel-bd"><div class="case-module-content">${esc(c.caseBackground||c.summary)||'—'}</div></div></section>
+  <section class="panel case-module-panel"><div class="panel-hd"><h3>诉讼请求</h3><span class="spacer"></span><button class="btn btn-sm" onclick="openCaseTextModal('claim')">✎ 编辑</button></div><div class="panel-bd"><div class="case-module-content">${esc(c.litigationRequest)||'—'}</div></div></section>
+  <section class="panel case-module-panel"><div class="panel-hd"><h3>案件文件库</h3><span class="sub">选择文件夹进入独立文件库</span></div><div class="panel-bd"><div class="case-folder-grid">
+    <div class="case-folder-card" role="button" tabindex="0" onclick="openCaseFolder('evidence')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCaseFolder('evidence')}"><div class="case-folder-icon">📁</div><div class="main"><h4>证据材料</h4><p>证据目录、证据原件、质证材料</p></div><span class="tag tag-blue">${(c.materials||[]).length} 个文件</span></div>
+    <div class="case-folder-card" role="button" tabindex="0" onclick="openCaseFolder('other')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCaseFolder('other')}"><div class="case-folder-icon">🗂️</div><div class="main"><h4>其他诉讼材料</h4><p>诉讼文书、程序材料和进程节点附件</p></div><span class="tag tag-orange">${otherFiles.length} 个文件</span></div>
+  </div></div></section>`;
 }
 function litDetail(c){
-  return `<div class="panel"><div class="panel-hd"><h3>案件详情</h3><span class="spacer"></span><button class="btn btn-sm" onclick="openCaseModal('${c.id}')">✎ 编辑</button></div>
+  const nextHearing=(c.arrangements||[]).filter(a=>a.type==='开庭'&&!a.done&&a.date).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  return `<div class="panel case-module-panel"><div class="panel-hd"><h3>案件信息</h3><span class="spacer"></span><button class="btn btn-sm" onclick="openCaseModal('${c.id}')">✎ 编辑</button></div>
   <div class="panel-bd">
   <div class="info-grid">
   ${infoCell('案件名称',esc(c.name))}${infoCell('案号',esc(c.caseNo))}${infoCell('案由','合同纠纷')}${infoCell('受理法院',esc(c.court))}
   ${infoCell('我方角色',esc(c.role))}${infoCell('对方当事人',esc(c.oppo))}${infoCell('承办法官','李法官')}${infoCell('联系电话','021-5882xxxx')}
-  ${infoCell('立案日期',esc(c.filingDate))}${infoCell('开庭日期（最近）',c.arrangements.filter(a=>a.type==='开庭').map(a=>a.date).sort()[0]||'待定')}${infoCell('案件状态',`<span class="tag tag-blue">${esc(c.status)}</span>`)}${infoCell('争议标的额（元）',`<span class="num">${money(c.amount)}</span>`)}
-  </div>
-  <div class="info-block" style="margin-top:18px"><h4>诉讼请求 / 案件详情</h4><div class="txt">${esc(c.summary)||'—'}</div></div>
-  <div class="info-block" style="margin-top:18px"><h4>上传案件材料</h4>
-  <div class="upzone" id="upzone" style="margin-top:18px"><div class="big">📤</div><b>点击或拖拽上传案件材料</b><div style="font-size:12px;margin-top:6px">支持压缩包（zip/rar/7z）、PDF、Word（doc/docx）、Excel（xls/xlsx）、HTML、EML 邮件等格式，单文件 ≤ 100MB；默认仅存本机（不占云端），需要多设备共享时点「传云端」</div></div>
-  <input type="file" id="fileInput" multiple class="hidden" accept=".zip,.rar,.7z,.pdf,.doc,.docx,.xls,.xlsx,.html,.htm,.eml,.txt,.png,.jpg,.jpeg">
-  <div style="margin-top:18px">${litMaterial(c)}</div></div></div></div>`;
+  ${infoCell('立案日期',esc(c.filingDate))}${infoCell('下次开庭时间',nextHearing?nextHearing.date+(nextHearing.time?' '+nextHearing.time:''):'待定')}${infoCell('案件状态',`<span class="tag tag-blue">${esc(c.status)}</span>`)}${infoCell('争议标的额（元）',`<span class="num">${money(c.amount)}</span>`)}
+  </div></div></div>`;
 }
-const STAGES=['诉前','一审','二审','执行'];
+function processNodeFiles(c,nodeId){return(c.otherMaterials||[]).filter(f=>f.processNodeId===nodeId)}
 function litProcess(c){
-  let html=`<div class="panel"><div class="panel-hd"><h3>案件进程（诉前 → 一审 → 二审 → 执行）</h3><span class="spacer"></span><button class="btn btn-sm" onclick="openProcModal()">＋ 添加进程节点</button></div><div class="panel-bd">`;
-  html+='<div style="display:flex;gap:10px;margin-bottom:22px;flex-wrap:wrap">'+STAGES.map((s,i)=>{
-    const reached=c.process.some(p=>p.stage===s);
-    return `<div style="flex:1;min-width:120px;text-align:center;padding:10px;border-radius:10px;border:1px solid ${reached?'#bfdbfe':'var(--line)'};background:${reached?'#eff6ff':'#fafafa'}"><b style="color:${reached?'var(--primary)':'var(--sub)'}">${i+1}. ${s}</b><div class="sub" style="font-size:12px;margin-top:4px">${reached?'已进入':'未开始'}</div></div>`;
-  }).join('')+'</div>';
+  let html=`<div class="panel"><div class="panel-hd"><h3>案件进程节点</h3><span class="spacer"></span><button class="btn btn-sm" onclick="openProcModal()">＋ 添加进程节点</button></div><div class="panel-bd">`;
   if(!c.process.length)html+='<div class="empty">暂无进程记录</div>';
-  else{html+='<div class="timeline">'+[...c.process].sort((a,b)=>a.date.localeCompare(b.date)||STAGES.indexOf(a.stage)-STAGES.indexOf(b.stage)).map((p,i)=>`
-    <div class="tl-item"><div class="tl-dot ${p.done?'done':''}"></div>
-    <div class="tl-head"><b>[${esc(p.stage)}] ${esc(p.title)}</b><span class="tl-date">${esc(p.date)}</span>
-    <button class="btn btn-sm" onclick="openProcModal(${i})">编辑</button>
-    <button class="btn btn-sm btn-danger" onclick="delProc(${i})">删除</button></div>
-    ${p.note?`<div class="tl-note">${esc(p.note)}</div>`:''}</div>`).join('')+'</div>';}
+  else{
+    html+='<div class="timeline">'+[...c.process].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map(p=>{
+      const files=processNodeFiles(c,p.id);
+      return `<div class="tl-item"><div class="tl-dot ${p.done?'done':''}"></div>
+      <div class="tl-head"><b>${esc(p.title)}</b><span class="tl-date">${esc(p.date)}</span>
+      <button class="btn btn-sm" onclick="openProcModalById('${p.id}')">编辑</button>
+      <button class="btn btn-sm btn-danger" onclick="openProcDeleteMenu('${p.id}')">删除</button>
+      <button class="btn btn-sm" onclick="chooseProcessFiles('${p.id}')">上传</button>
+      <button class="btn btn-sm" onclick="previewProcessFiles('${p.id}')">预览</button>
+      <input type="file" class="hidden" data-process-file="${p.id}" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg" onchange="uploadProcessFiles(event,'${p.id}')">
+      </div>
+      ${p.note?`<div class="tl-note">${esc(p.note)}</div>`:''}
+      ${files.length?`<div class="process-node-files">${files.map(f=>`<span class="process-node-file">${fmtIcon(f.name)}<span>${esc(f.name)}</span></span>`).join('')}</div>`:''}</div>`;
+    }).join('')+'</div>';
+  }
   return html+'</div></div>';
 }
+function openProcModalById(id){const idx=curCase.process.findIndex(p=>p.id===id);if(idx>=0)openProcModal(idx)}
 function openProcModal(idx){
-  const c=curCase; const p=idx!=null?c.process[idx]:{stage:'诉前',date:today(),title:'',note:'',done:true};
-  openModal(idx!=null?'编辑进程节点':'添加进程节点',`
-    <div class="frm-row">
-    <div class="field"><label>阶段 *</label><select id="pm-stage">${STAGES.map(s=>`<option ${p.stage===s?'selected':''}>${s}</option>`).join('')}</select></div>
+  const c=curCase;const p=idx!=null?c.process[idx]:{id:uid(),date:today(),title:'',note:'',done:true};
+  openModal(idx!=null?'编辑进程节点':'添加进程节点',`<div class="frm-row">
     <div class="field"><label>日期 *</label><input id="pm-date" type="date" value="${p.date}"></div>
-    <div class="field full"><label>节点标题 *</label><input id="pm-title" value="${esc(p.title)}" placeholder="如：立案受理 / 一审判决 / 申请强制执行"></div>
-    <div class="field full"><label>备注说明</label><textarea id="pm-note" placeholder="补充说明该节点的具体情况">${esc(p.note)}</textarea></div>
+    <div class="field full"><label>节点标题 *</label><input id="pm-title" value="${esc(p.title)}" placeholder="如：立案受理 / 判决 / 申请强制执行"></div>
+    <div class="field full"><label>备注说明</label><textarea id="pm-note" placeholder="补充说明该节点的具体情况">${esc(p.note||'')}</textarea></div>
     <div class="field full"><label><input type="checkbox" id="pm-done" ${p.done?'checked':''} style="width:auto;margin-right:6px">该节点已完成</label></div>
-    </div>`,()=>{
-      const title=val('pm-title'); if(!title)return setErr('pm-title','请填写节点标题');
-      const obj={stage:val('pm-stage'),date:val('pm-date')||today(),title,note:val('pm-note'),done:document.getElementById('pm-done').checked};
-      if(idx!=null)c.process[idx]=obj; else c.process.push(obj);
-      save();renderLitDetail();toast('已保存');return true;
-    });
+  </div>`,()=>{
+    const title=val('pm-title');if(!title)return setErr('pm-title','请填写节点标题');
+    const obj={...(idx!=null?c.process[idx]:{}),id:p.id,date:val('pm-date')||today(),title,note:val('pm-note'),done:document.getElementById('pm-done').checked};
+    if(idx!=null)c.process[idx]=obj;else c.process.push(obj);
+    save();renderLitDetail();toast('已保存');return true;
+  });
 }
-function delProc(i){if(!confirm('确定删除该进程节点？'))return;curCase.process.splice(i,1);save();renderLitDetail();toast('已删除')}
+function chooseProcessFiles(nodeId){const input=document.querySelector(`[data-process-file="${nodeId}"]`);if(input)input.click()}
+async function uploadProcessFiles(event,nodeId){
+  const files=[...(event.target.files||[])];event.target.value='';
+  const node=curCase.process.find(p=>p.id===nodeId);if(!node||!files.length)return;
+  const allowed=['pdf','doc','docx','jpg','jpeg'],errors=[];
+  for(const file of files){
+    const ext=fileExt(file.name);
+    if(!allowed.includes(ext)){errors.push(file.name+'：不支持该格式');continue}
+    try{
+      const meta=await uploadLegalFile(file,'cases/'+curCase.id+'/other/process/'+nodeId,allowed);
+      curCase.otherMaterials.push({id:uid(),...meta,source:'process',processNodeId:nodeId,sourceNodeTitle:node.title});
+    }catch(err){errors.push(file.name+'：'+storageErrorMessage(err))}
+  }
+  save();renderLitDetail();
+  if(errors.length)toast('部分文件上传失败：'+errors.slice(0,2).join('；'));else toast('进程文件已上传到其他诉讼材料');
+}
+function previewProcessFiles(nodeId){
+  const files=processNodeFiles(curCase,nodeId);
+  litTab='overview';litFolderMode='other';renderLitDetail();
+  if(!files.length){toast('该进程节点暂无文件');return}
+  if(files.length===1){previewFile('case',files[0].id);return}
+  const body='<div class="request-detail"><div class="sub">请选择需要预览的文件，关闭预览后将停留在案件总览。</div></div><div class="support-ticket-grid">'+files.map(f=>`<article class="support-ticket-card"><div class="support-ticket-head">${fileStateTag(f)}</div><h3>${esc(f.name)}</h3><div class="support-ticket-meta">${esc(f.sourceNodeTitle||'进程节点文件')}</div><div class="support-ticket-actions"><button class="btn btn-sm btn-primary" onclick="previewFile('case','${f.id}')">预览</button></div></article>`).join('')+'</div>';
+  openModal('进程节点文件',body,()=>true,'关闭');
+}
+function openProcDeleteMenu(nodeId){
+  const node=curCase.process.find(p=>p.id===nodeId);if(!node)return;
+  const files=processNodeFiles(curCase,nodeId);
+  const fileRows=files.length?files.map(f=>`<div class="support-ticket-card" style="margin-bottom:8px"><div class="support-ticket-head">${fileStateTag(f)}<span class="time">${esc(f.time||'')}</span></div><h3>${esc(f.name)}</h3><div class="support-ticket-actions"><button class="btn btn-sm btn-danger" onclick="deleteProcessFile('${f.id}')">删除文件</button></div></div>`).join(''):'<div class="empty" style="padding:18px">该进程节点暂无文件</div>';
+  openModal('删除确认',`<div class="notice-bar">请选择删除文件还是进程节点</div><h4 style="font-size:13px;margin-bottom:9px">节点：${esc(node.title)}</h4><div style="max-height:300px;overflow:auto">${fileRows}</div><div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px;text-align:right"><button class="btn btn-sm btn-danger" onclick="deleteProcessNode('${node.id}')">删除进程节点</button></div>`,()=>true,'关闭');
+}
+async function deleteProcessFile(fileId){
+  const file=(curCase.otherMaterials||[]).find(f=>f.id===fileId);if(!file)return;
+  try{await removeCloudFile(file)}catch(err){toast('云端文件清理失败：'+storageErrorMessage(err))}
+  idbDel(fileId);curCase.otherMaterials=curCase.otherMaterials.filter(f=>f.id!==fileId);
+  save();closeModal();renderLitDetail();toast('文件已删除');
+}
+async function deleteProcessNode(nodeId){
+  const node=curCase.process.find(p=>p.id===nodeId);if(!node)return;
+  const files=processNodeFiles(curCase,nodeId);
+  for(const file of files){try{await removeCloudFile(file)}catch(e){}idbDel(file.id)}
+  curCase.process=curCase.process.filter(p=>p.id!==nodeId);
+  curCase.otherMaterials=(curCase.otherMaterials||[]).filter(f=>f.processNodeId!==nodeId);
+  save();closeModal();renderLitDetail();toast('进程节点及其文件已删除');
+}
 function litCost(c){
   let html=`<div class="panel"><div class="panel-hd"><h3>案件费用</h3><span class="spacer"></span><button class="btn btn-sm" onclick="openCostModal()">＋ 添加费用</button></div>
   <div class="panel-bd" style="padding:0"><table class="tbl"><colgroup><col style="width:12%"><col style="width:26%"><col class="num" style="width:14%"><col style="width:10%"><col style="width:26%"><col style="width:12%"></colgroup>
@@ -2141,7 +2225,7 @@ async function getFileData(m){
 }
 function _fileRec(scope,id){
   if(scope==='doc')return(DB.docFiles||[]).find(x=>x.id===id);
-  if(scope==='case')return curCase&&curCase.materials.find(x=>x.id===id);
+  if(scope==='case')return curCase&&[...(curCase.materials||[]),...(curCase.otherMaterials||[])].find(x=>x.id===id);
   if(scope==='fp')return curFpMod&&curFpMod.files&&curFpMod.files.find(x=>x.id===id);
   if(scope==='biz')return curClient&&curClient.materials.find(x=>x.id===id);
 }
@@ -2204,6 +2288,64 @@ async function delMat(id){
   try{await removeCloudFile(m)}catch(err){toast('删除云端文件失败：'+storageErrorMessage(err));return}
   idbDel(id);curCase.materials=curCase.materials.filter(x=>x.id!==id);save();renderLitDetail();toast('已删除');
 }
+const CASE_FILE_KINDS={
+  evidence:{title:'证据材料',key:'materials',folder:'evidence'},
+  other:{title:'其他诉讼材料',key:'otherMaterials',folder:'other'}
+};
+let pendingCaseFolderUpload={type:'',files:[]};
+function caseFolderFiles(c,type){const meta=CASE_FILE_KINDS[type];return meta&&Array.isArray(c[meta.key])?c[meta.key]:[]}
+function openCaseFolder(type){litFolderMode=type;renderLitDetail();window.scrollTo(0,0)}
+function closeCaseFolder(){litFolderMode='';litTab='overview';renderLitDetail()}
+function litFileLibrary(c,type){
+  const meta=CASE_FILE_KINDS[type]||CASE_FILE_KINDS.other;
+  const files=caseFolderFiles(c,type);
+  let html=`<section class="panel case-module-panel"><div class="panel-hd"><h3>${meta.title}</h3><span class="sub">${files.length} 个文件</span><span class="spacer"></span><button class="btn btn-sm" onclick="closeCaseFolder()">返回案件总览</button><button class="btn btn-sm btn-primary" onclick="document.getElementById('caseFolderFileInput').click()">＋ 上传文件</button><input type="file" id="caseFolderFileInput" class="hidden" multiple onchange="handleCaseFolderFiles(event,'${type}')"></div><div class="panel-bd" style="padding:0"><table class="tbl"><colgroup><col style="width:7%"><col style="width:33%"><col style="width:17%"><col style="width:12%"><col style="width:10%"><col style="width:21%"></colgroup><thead><tr><th></th><th>文件名</th><th>来源</th><th>存储位置</th><th>大小</th><th>操作</th></tr></thead><tbody>`;
+  if(!files.length)html+='<tr><td colspan="6"><div class="empty">该文件库暂无文件</div></td></tr>';
+  files.slice().sort((a,b)=>String(b.time||'').localeCompare(String(a.time||''))).forEach(f=>{
+    html+=`<tr><td class="center">${fmtIcon(f.name)}</td><td title="${esc(f.name)}">${esc(f.name)}</td><td>${esc(f.source==='process'?('进程：'+(f.sourceNodeTitle||'')):'手动上传')}</td><td>${fileStateTag(f)}</td><td>${esc(f.size||'')}</td><td style="white-space:nowrap">${isCloudFile(f)?'':`<button class="btn btn-sm btn-primary" onclick="uploadToCloud('case','${f.id}')">${f.data?'迁移云端':'传云端'}</button> `}<button class="btn btn-sm" onclick="previewFile('case','${f.id}')">预览</button><button class="btn btn-sm" onclick="downloadFile('case','${f.id}')">下载</button><button class="btn btn-sm btn-danger" onclick="deleteCaseLibraryFile('${type}','${f.id}')">删除</button></td></tr>`;
+  });
+  return html+'</tbody></table></div></section>';
+}
+function handleCaseFolderFiles(event,type){
+  const files=[...(event.target.files||[])];event.target.value='';
+  if(!files.length)return;
+  pendingCaseFolderUpload={type,files};
+  openModal('选择存储方式',`<div class="notice-bar">共 ${files.length} 个文件。本机存储仅保存在当前设备；同步云端后可在其他设备预览和下载。</div><div class="field"><label><input type="radio" name="case-folder-store" value="local" checked style="width:auto;margin-right:8px">仅保存本机</label></div><div class="field"><label><input type="radio" name="case-folder-store" value="cloud" style="width:auto;margin-right:8px">本机保存并同步云端</label></div>`,async()=>{
+    const mode=document.querySelector('input[name="case-folder-store"]:checked')?.value||'local';
+    const meta=CASE_FILE_KINDS[pendingCaseFolderUpload.type];if(!meta)return false;
+    const errors=[];
+    for(const file of pendingCaseFolderUpload.files){
+      if(file.size>100*1024*1024){errors.push(file.name+'：超过 100MB');continue}
+      const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(file)});
+      const rec={id:uid(),name:file.name,ext:fileExt(file.name),time:new Date().toLocaleString('zh-CN'),size:fileSizeLabel(file.size),source:'manual'};
+      await idbPut(rec.id,data);
+      if(mode==='cloud'){
+        try{const cloud=await uploadLegalFile(file,'cases/'+curCase.id+'/'+meta.folder);Object.assign(rec,cloud);rec.size=fileSizeLabel(file.size)}
+        catch(err){errors.push(file.name+'：'+storageErrorMessage(err))}
+      }
+      curCase[meta.key].push(rec);
+    }
+    save();litFolderMode=pendingCaseFolderUpload.type;renderLitDetail();
+    if(errors.length)toast('文件已保存本机，部分云端同步失败：'+errors.slice(0,2).join('；'));else toast(mode==='cloud'?'文件已保存并同步到云端':'文件已保存到本机');
+    return true;
+  },'确认上传');
+}
+async function deleteCaseLibraryFile(type,id){
+  const meta=CASE_FILE_KINDS[type];if(!meta||!curCase)return;
+  const file=curCase[meta.key].find(f=>f.id===id);if(!file||!confirm('确定删除该文件？'))return;
+  try{await removeCloudFile(file)}catch(err){toast('云端文件清理失败：'+storageErrorMessage(err))}
+  idbDel(id);curCase[meta.key]=curCase[meta.key].filter(f=>f.id!==id);save();renderLitDetail();toast('文件已删除');
+}
+function openCaseTextModal(kind){
+  const isBackground=kind==='background';
+  const value=isBackground?(curCase.caseBackground||curCase.summary||''):(curCase.litigationRequest||'');
+  openModal(isBackground?'编辑案件背景':'编辑诉讼请求',`<div class="field"><label>${isBackground?'案件背景':'诉讼请求'}</label><textarea id="case-text-value" style="min-height:190px">${esc(value)}</textarea></div>`,()=>{
+    const text=val('case-text-value');
+    if(isBackground){curCase.caseBackground=text;curCase.summary=text}
+    else curCase.litigationRequest=text;
+    save();renderLitDetail();toast('已保存');return true;
+  });
+}
 function litArrange(c){
   let html=`<div class="panel"><div class="panel-hd"><h3>案件相关安排</h3><span class="spacer"></span><button class="btn btn-sm btn-primary" onclick="openArrModal()">＋ 新增安排</button></div>
   <div class="panel-bd" style="padding:0"><table class="tbl"><colgroup><col style="width:11%"><col style="width:8%"><col style="width:10%"><col style="width:22%"><col style="width:16%"><col style="width:19%"><col style="width:14%"></colgroup>
@@ -2232,7 +2374,7 @@ function openArrModal(id){
 }
 function delArr(id){if(!confirm('确定删除该安排？'))return;curCase.arrangements=curCase.arrangements.filter(a=>a.id!==id);save();renderLitDetail();toast('已删除')}
 function openCaseModal(id){
-  const c=id?DB.cases.find(x=>x.id===id):{name:'',caseNo:'',court:'',role:'原告',oppo:'',amount:'',status:'一审中',filingDate:today(),summary:''};
+  const c=id?DB.cases.find(x=>x.id===id):{name:'',caseNo:'',court:'',role:'原告',oppo:'',amount:'',status:'一审中',filingDate:today(),summary:'',caseBackground:'',litigationRequest:''};
   openModal(id?'编辑案件':'新增案件',`<div class="frm-row">
    <div class="field full"><label>案件名称 *</label><input id="cs-name" value="${esc(c.name)}"></div>
    <div class="field"><label>案号</label><input id="cs-no" value="${esc(c.caseNo)}"></div>
@@ -2242,11 +2384,12 @@ function openCaseModal(id){
    <div class="field"><label>案件状态</label><select id="cs-status">${['诉前','一审中','二审中','执行中','已结案'].map(s=>`<option ${c.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
    <div class="field"><label>争议标的额（元）</label><input id="cs-amount" type="number" step="0.01" class="num" style="text-align:right" value="${c.amount}"></div>
    <div class="field"><label>立案日期</label><input id="cs-date" type="date" value="${c.filingDate}"></div>
-   <div class="field full"><label>案情简介 / 诉讼请求</label><textarea id="cs-summary">${esc(c.summary)}</textarea></div></div>`,()=>{
+   <div class="field full"><label>案件背景</label><textarea id="cs-background">${esc(c.caseBackground||c.summary||'')}</textarea></div>
+   <div class="field full"><label>诉讼请求</label><textarea id="cs-claim">${esc(c.litigationRequest||'')}</textarea></div></div>`,()=>{
     const name=val('cs-name'); if(!name)return setErr('cs-name','请填写案件名称');
-    const obj={name,caseNo:val('cs-no'),court:val('cs-court'),role:val('cs-role'),oppo:val('cs-oppo'),status:val('cs-status'),amount:parseFloat(val('cs-amount'))||0,filingDate:val('cs-date'),summary:val('cs-summary')};
+    const obj={name,caseNo:val('cs-no'),court:val('cs-court'),role:val('cs-role'),oppo:val('cs-oppo'),status:val('cs-status'),amount:parseFloat(val('cs-amount'))||0,filingDate:val('cs-date'),summary:val('cs-background'),caseBackground:val('cs-background'),litigationRequest:val('cs-claim')};
     if(id){Object.assign(DB.cases.find(x=>x.id===id),obj)}
-    else DB.cases.push({id:uid(),...obj,process:[],costs:[],materials:[],arrangements:[]});
+    else DB.cases.push({id:uid(),...obj,process:[],costs:[],materials:[],otherMaterials:[],arrangements:[],execNotes:[],execPays:[],causeAvoidance:'',result:'',resultNote:''});
     save();
     if(curCase&&curCase.id===id){renderLitDetail()}else renderLitList();
     toast('已保存');return true;
@@ -2365,7 +2508,7 @@ function migrateToLit(){
    <div class="field"><label>对方当事人</label><input id="mg-oppo" placeholder="选填"></div>
    <div class="field"><label>受理法院</label><input id="mg-court" placeholder="选填"></div></div>`,()=>{
     const name=val('mg-name');if(!name)return setErr('mg-name','请填写案件名称');
-    DB.cases.push({id:uid(),name,caseNo:'',court:val('mg-court'),role:val('mg-role'),oppo:val('mg-oppo'),status:val('mg-status'),amount:0,filingDate:today(),summary:lines.join('\n'),process:[],costs:[],materials:[],arrangements:[]});
+    DB.cases.push({id:uid(),name,caseNo:'',court:val('mg-court'),role:val('mg-role'),oppo:val('mg-oppo'),status:val('mg-status'),amount:0,filingDate:today(),summary:lines.join('\n'),caseBackground:lines.join('\n'),litigationRequest:'',process:[],costs:[],materials:[],otherMaterials:[],arrangements:[],execNotes:[],execPays:[],causeAvoidance:'',result:'',resultNote:''});
     DB.clients=DB.clients.filter(x=>x.id!==c.id);
     curClient=null;
     save();go('lit');toast('已迁移到诉讼管理');return true;
@@ -3462,31 +3605,27 @@ function tdCaseDayHtml(ds){
   return '<div class="list-sec"><div class="list-hd"><span class="dot" style="background:#cf5b5b"></span><b>案件安排</b><span class="n" style="background:rgba(207,91,91,.13);color:#b04444">'+items.length+'</span></div>'
    +items.map(x=>'<div class="case-cal-item" onclick="go(\'lit\');openCase(\''+x.c.id+'\')"><span class="tag '+(x.a.type==='开庭'?'tag-red':x.a.type==='举证'?'tag-orange':'tag-blue')+'">'+esc(x.a.type)+'</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.a.title)+'</span><span class="sub" style="font-size:11.5px">'+esc(x.c.name)+'</span></div>').join('')+'</div>';
 }
-/* ==================== 诉讼：复盘与执行 ==================== */
+/* ==================== 诉讼：复盘 ==================== */
 function litReview(c){
   const pays=c.execPays||[];const paid=pays.reduce((s,x)=>s+Number(x.amount||0),0);
-  let html=`<div class="panel"><div class="panel-hd"><h3>诉讼策略与复盘</h3><span class="spacer"></span><button class="btn btn-sm btn-primary" onclick="saveCaseReview()">保存复盘</button></div>
+  let html=`<div class="panel"><div class="panel-hd"><h3>案件起因 · 如何避免此类情况</h3><span class="spacer"></span><button class="btn btn-sm btn-primary" onclick="saveCaseCause()">保存</button></div>
+  <div class="panel-bd"><div class="field" style="margin:0"><label>案件起因、风险暴露点与后续防范措施</label><textarea id="rv-cause" style="min-height:150px" placeholder="记录纠纷起因、管理漏洞以及避免再次发生的措施">${esc(c.causeAvoidance||'')}</textarea></div></div></div>`;
+  html+=`<div class="panel"><div class="panel-hd"><h3>裁判结果 &amp; 复盘分析</h3><span class="spacer"></span><button class="btn btn-sm btn-primary" onclick="saveCaseReview()">保存</button></div>
   <div class="panel-bd"><div class="frm-row">
    <div class="field"><label>裁判结果</label><select id="rv-result">${['','胜诉','败诉','部分支持','调解结案','撤诉','其他'].map(r=>`<option value="${r}" ${c.result===r?'selected':''}>${r||'未结案 / 待定'}</option>`).join('')}</select></div>
-   <div class="field full"><label>复盘分析（胜诉 / 败诉原因、经验总结）</label><textarea id="rv-note" style="min-height:110px">${esc(c.resultNote||'')}</textarea></div></div>
-   <div class="info-block" style="margin-bottom:0"><h4>类案检索</h4><div style="display:flex;gap:10px;flex-wrap:wrap">
-     <a class="btn btn-sm" target="_blank" rel="noopener" href="https://wenshu.court.gov.cn">中国裁判文书网</a>
-     <a class="btn btn-sm" target="_blank" rel="noopener" href="https://rmfyalk.court.gov.cn">人民法院案例库</a>
-     <a class="btn btn-sm" target="_blank" rel="noopener" href="https://www.itslaw.com">无讼案例</a>
-   </div></div></div></div>`;
-  html+=`<div class="panel"><div class="panel-hd"><h3>执行跟踪</h3><span class="sub">判决后执行进展</span><span class="spacer"></span><button class="btn btn-sm btn-primary" onclick="execNoteModal()">＋ 进展记录</button></div>
-  <div class="panel-bd" style="padding:0"><table class="tbl"><colgroup><col style="width:16%"><col style="width:70%"><col style="width:14%"></colgroup><thead><tr><th>日期</th><th>进展内容</th><th>操作</th></tr></thead><tbody>`;
-  if(!(c.execNotes||[]).length)html+='<tr><td colspan="3"><div class="empty">暂无执行进展记录</div></td></tr>';
-  [...(c.execNotes||[])].sort((a,b)=>b.date.localeCompare(a.date)).forEach(n=>{
-    html+=`<tr><td>${esc(n.date)}</td><td>${esc(n.content)}</td><td><button class="btn btn-sm btn-danger" onclick="delExecNote('${n.id}')">删除</button></td></tr>`});
-  html+=`</tbody></table></div></div>
-  <div class="panel"><div class="panel-hd"><h3>回款登记</h3><span class="sub">累计回款 <b style="color:var(--green)">${money(paid)}</b> 元</span><span class="spacer"></span><button class="btn btn-sm btn-primary" onclick="execPayModal()">＋ 登记回款</button></div>
+   <div class="field full"><label>复盘分析（胜诉 / 败诉原因、经验总结）</label><textarea id="rv-note" style="min-height:140px">${esc(c.resultNote||'')}</textarea></div></div></div></div>`;
+  html+=`<div class="panel"><div class="panel-hd"><h3>回款跟踪</h3><span class="sub">累计回款 <b style="color:var(--green)">${money(paid)}</b> 元</span><span class="spacer"></span><button class="btn btn-sm" onclick="execNoteModal()">＋ 执行进展</button><button class="btn btn-sm btn-primary" onclick="execPayModal()">＋ 登记回款</button></div>
   <div class="panel-bd" style="padding:0"><table class="tbl"><colgroup><col style="width:16%"><col style="width:20%"><col style="width:50%"><col style="width:14%"></colgroup><thead><tr><th>日期</th><th class="num">金额（元）</th><th>备注</th><th>操作</th></tr></thead><tbody>`;
   if(!pays.length)html+='<tr><td colspan="4"><div class="empty">暂无回款记录</div></td></tr>';
   [...pays].sort((a,b)=>b.date.localeCompare(a.date)).forEach(x=>{
     html+=`<tr><td>${esc(x.date)}</td><td class="num">${money(x.amount)}</td><td>${esc(x.note)}</td><td><button class="btn btn-sm btn-danger" onclick="delExecPay('${x.id}')">删除</button></td></tr>`});
+  html+='</tbody></table></div><div class="panel-bd" style="border-top:1px solid var(--line)"><h4 style="font-size:13px;margin-bottom:10px">执行进展记录</h4><table class="tbl"><colgroup><col style="width:16%"><col style="width:70%"><col style="width:14%"></colgroup><thead><tr><th>日期</th><th>进展内容</th><th>操作</th></tr></thead><tbody>';
+  if(!(c.execNotes||[]).length)html+='<tr><td colspan="3"><div class="empty">暂无执行进展记录</div></td></tr>';
+  [...(c.execNotes||[])].sort((a,b)=>b.date.localeCompare(a.date)).forEach(n=>{
+    html+=`<tr><td>${esc(n.date)}</td><td>${esc(n.content)}</td><td><button class="btn btn-sm btn-danger" onclick="delExecNote('${n.id}')">删除</button></td></tr>`});
   return html+'</tbody></table></div></div>';
 }
+function saveCaseCause(){curCase.causeAvoidance=val('rv-cause');save();toast('案件起因与防范措施已保存')}
 function saveCaseReview(){curCase.result=val('rv-result');curCase.resultNote=val('rv-note');save();toast('复盘已保存')}
 function execNoteModal(){
   openModal('新增执行进展',`<div class="frm-row"><div class="field"><label>日期 *</label><input id="en-date" type="date" value="${today()}"></div>
@@ -3511,7 +3650,7 @@ function openCaseCalModal(){
   rows.sort((x,y)=>x.a.date.localeCompare(y.a.date));
   const tds=tdToday();
   let html='<table class="tbl"><colgroup><col style="width:13%"><col style="width:9%"><col style="width:10%"><col style="width:24%"><col style="width:28%"><col style="width:16%"></colgroup><thead><tr><th>日期</th><th>时间</th><th>类型</th><th>案件</th><th>事项</th><th>地点</th></tr></thead><tbody>';
-  if(!rows.length)html+='<tr><td colspan="6"><div class="empty">暂无待办的案件安排，请在案件详情「相关安排」中添加</div></td></tr>';
+  if(!rows.length)html+='<tr><td colspan="6"><div class="empty">暂无待办的案件安排，请在案件总览的「相关安排」中添加</div></td></tr>';
   rows.forEach(x=>{const past=x.a.date<tds;
     html+=`<tr style="${past?'opacity:.5':''};cursor:pointer" onclick="closeModal();go('lit');openCase('${x.c.id}')"><td>${x.a.date}${x.a.date===tds?' <span class="tag tag-red">今天</span>':''}</td><td>${esc(x.a.time)}</td><td><span class="tag ${x.a.type==='开庭'?'tag-red':x.a.type==='举证'?'tag-orange':'tag-blue'}">${esc(x.a.type)}</span></td><td>${esc(x.c.name)}</td><td>${esc(x.a.title)}</td><td>${esc(x.a.location)}</td></tr>`});
   openModal('案件日历 · 全部待办安排',html+'</tbody></table>',()=>true,'关闭');
