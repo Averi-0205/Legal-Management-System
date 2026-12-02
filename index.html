@@ -2094,10 +2094,9 @@ async function uploadProcessFiles(event,nodeId){
 }
 function previewProcessFiles(nodeId){
   const files=processNodeFiles(curCase,nodeId);
-  litTab='overview';litFolderMode='other';renderLitDetail();
   if(!files.length){toast('该进程节点暂无文件');return}
   if(files.length===1){previewFile('case',files[0].id);return}
-  const body='<div class="request-detail"><div class="sub">请选择需要预览的文件，关闭预览后将停留在案件总览。</div></div><div class="support-ticket-grid">'+files.map(f=>`<article class="support-ticket-card"><div class="support-ticket-head">${fileStateTag(f)}</div><h3>${esc(f.name)}</h3><div class="support-ticket-meta">${esc(f.sourceNodeTitle||'进程节点文件')}</div><div class="support-ticket-actions"><button class="btn btn-sm btn-primary" onclick="previewFile('case','${f.id}')">预览</button></div></article>`).join('')+'</div>';
+  const body='<div class="request-detail"><div class="sub">请选择需要预览的文件，关闭预览后将停留在案件进程。</div></div><div class="support-ticket-grid">'+files.map(f=>`<article class="support-ticket-card"><div class="support-ticket-head">${fileStateTag(f)}</div><h3>${esc(f.name)}</h3><div class="support-ticket-meta">${esc(f.sourceNodeTitle||'进程节点文件')}</div><div class="support-ticket-actions"><button class="btn btn-sm btn-primary" onclick="previewFile('case','${f.id}')">预览</button></div></article>`).join('')+'</div>';
   openModal('进程节点文件',body,()=>true,'关闭');
 }
 function openProcDeleteMenu(nodeId){
