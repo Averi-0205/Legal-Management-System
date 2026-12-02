@@ -1491,23 +1491,44 @@ function richText(v){return sanitizeRichHtml(v)}
 function fileExt(name){return String(name||'').split('.').pop().toLowerCase()}
 function fileSizeLabel(size){
   const n=Number(size||0);
-  return n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB';
+  return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB';
+}
+function cloudMetaOf(record){
+  if(!record)return null;
+  if(record.storage&&record.storage.path)return record.storage;
+  if(record.path)return record;
+  return null;
+}
+function isCloudFile(record){return !!cloudMetaOf(record)}
+function fileStateTag(record){
+  if(isCloudFile(record))return '<span class="tag tag-blue">云端</span>';
+  if(record&&record.data)return '<span class="tag tag-orange">数据库待迁移</span>';
+  return '<span class="tag tag-gray">仅本机</span>';
+}
+async function removeCloudFile(record){
+  const meta=cloudMetaOf(record);
+  if(!meta||!meta.path||!sb)return;
+  const result=await sb.storage.from(FILE_BUCKET).remove([meta.path]);
+  if(result.error)throw result.error;
+}
+function storageErrorMessage(err){
+  const msg=String(err&&err.message||err||'未知错误');
+  if(/bucket not found|not found/i.test(msg))return '存储桶 legal-files 不存在或当前账号无权访问';
+  if(/row-level security|permission|unauthorized|jwt|policy/i.test(msg))return 'Storage 权限不足，请检查 legal-files 桶的登录用户策略';
+  if(/too large|payload|413/i.test(msg))return '文件超过 Supabase Storage 限制';
+  return msg;
 }
 async function uploadLegalFile(file,folder,allowedExts){
   const ext=fileExt(file.name);
   if(allowedExts&&!allowedExts.includes(ext))throw new Error('不支持的文件格式：.'+ext);
+  if(!sb)throw new Error('Supabase 尚未初始化');
+  const sessionResult=await sb.auth.getSession();
+  if(!sessionResult||!sessionResult.data||!sessionResult.data.session)throw new Error('登录会话已失效，请重新登录后再上传');
   const safeName=String(file.name||'file').replace(/[^\w.\-\u4e00-\u9fa5]+/g,'_').slice(-100);
   const path=(folder||'common')+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'-'+safeName;
-  try{
-    const up=await sb.storage.from(FILE_BUCKET).upload(path,file,{upsert:false});
-    if(up.error)throw up.error;
-    return {path,name:file.name,ext,size:file.size,type:file.type||'',time:new Date().toLocaleString('zh-CN')};
-  }catch(err){
-    if(file.size>5*1024*1024)throw err;
-    const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(file)});
-    console.warn('Storage 上传失败，已使用本地兼容存储',err);
-    return {path:'',name:file.name,ext,size:file.size,type:file.type||'',time:new Date().toLocaleString('zh-CN'),data};
-  }
+  const up=await sb.storage.from(FILE_BUCKET).upload(path,file,{upsert:false});
+  if(up.error)throw new Error(storageErrorMessage(up.error));
+  return {path,name:file.name,ext,size:file.size,type:file.type||'',time:new Date().toLocaleString('zh-CN')};
 }
 async function signedLegalUrl(meta,expires){
   if(meta&&meta.data)return meta.data;
@@ -2027,7 +2048,7 @@ function litMaterial(c){
   if(!c.materials.length)html+='<div class="empty">暂无案件材料</div>';
   else{
     html+='<table class="tbl"><colgroup><col style="width:6%"><col style="width:34%"><col style="width:12%"><col style="width:12%"><col style="width:16%"><col style="width:20%"></colgroup><thead><tr><th></th><th>文件名</th><th>格式</th><th class="num">大小</th><th>上传时间</th><th>操作</th></tr></thead><tbody>';
-    c.materials.forEach(m=>{html+=`<tr><td class="center">${fmtIcon(m.name)}</td><td>${esc(m.name)}</td><td><span class="tag tag-gray">.${esc(m.ext)}</span> <span class="tag ${m.data?'tag-blue':'tag-orange'}">${m.data?'云端':'本地'}</span></td><td class="num">${m.size}</td><td>${esc(m.time)}</td><td style="white-space:nowrap">${m.data?'':`<button class="btn btn-sm btn-primary" onclick="uploadToCloud('case','${m.id}')">⇪ 传云端</button> `}<button class="btn btn-sm" onclick="previewMat('${m.id}')">👁 预览</button> <button class="btn btn-sm" onclick="downloadMat('${m.id}')">⬇ 下载</button> <button class="btn btn-sm btn-danger" onclick="delMat('${m.id}')">删除</button></td></tr>`});
+    c.materials.forEach(m=>{html+=`<tr><td class="center">${fmtIcon(m.name)}</td><td>${esc(m.name)}</td><td><span class="tag tag-gray">.${esc(m.ext)}</span> ${fileStateTag(m)}</td><td class="num">${m.size}</td><td>${esc(m.time)}</td><td style="white-space:nowrap">${isCloudFile(m)?'':`<button class="btn btn-sm btn-primary" onclick="uploadToCloud('case','${m.id}')">⇪ ${m.data?'迁移云端':'传云端'}</button> `}<button class="btn btn-sm" onclick="previewMat('${m.id}')">👁 预览</button> <button class="btn btn-sm" onclick="downloadMat('${m.id}')">⬇ 下载</button> <button class="btn btn-sm btn-danger" onclick="delMat('${m.id}')">删除</button></td></tr>`});
     html+='</tbody></table>';
   }
   return html;
@@ -2053,11 +2074,14 @@ function bindDropzone(c){
   }
 }
 /* ==================== 文件在线预览 ==================== */
-function dataUrlToBlobUrl(data){
+function dataUrlToBlob(data){
   const i=data.indexOf(',');const mime=(data.slice(5,i).match(/([^;]+)/)||['application/octet-stream'])[1];
   const bin=atob(data.slice(i+1));const arr=new Uint8Array(bin.length);
   for(let k=0;k<bin.length;k++)arr[k]=bin.charCodeAt(k);
-  return URL.createObjectURL(new Blob([arr],{type:mime}));
+  return new Blob([arr],{type:mime});
+}
+function dataUrlToBlobUrl(data){
+  return URL.createObjectURL(dataUrlToBlob(data));
 }
 function previewData(name,data){
   if(!data){toast('该文件仅登记，无内容可预览');return}
@@ -2108,26 +2132,57 @@ function _fileRerender(scope){
 }
 /* 一键上传至云端 */
 async function uploadToCloud(scope,id){
-  const m=_fileRec(scope,id);if(!m||m.data)return;
+  const m=_fileRec(scope,id);if(!m||isCloudFile(m))return;
   toast('正在上传至云端…');
-  const d=await getFileData(m);
-  if(!d){toast('本设备未找到文件内容，无法上传');return}
-  m.data=d;delete m.loc;save();_fileRerender(scope);toast('已上传至云端，其他设备可查看');
+  try{
+    const d=await getFileData(m);
+    if(!d)throw new Error('本设备未找到文件内容，无法迁移');
+    const blob=dataUrlToBlob(d);
+    const file=new File([blob],m.name||'file',{type:blob.type||m.type||'application/octet-stream'});
+    const folder=scope==='case'
+      ?'cases/'+(curCase?curCase.id:'common')
+      :scope==='fp'
+        ?'fuping/'+(curPlot||'common')+'/'+(curFpMod?curFpMod.id:'files')
+        :scope==='biz'
+          ?'clients/'+(curClient?curClient.id:'common')
+          :'docs/'+(currentDocCategory||'common');
+    const meta=await uploadLegalFile(file,folder);
+    Object.assign(m,meta);
+    m.size=fileSizeLabel(meta.size);
+    delete m.data;delete m.loc;
+    await idbDel(m.id);
+    save();_fileRerender(scope);toast('已上传到 Supabase 云端：'+m.name);
+  }catch(err){
+    toast('上传失败：'+storageErrorMessage(err));
+  }
 }
 async function previewFile(scope,id){
   const m=_fileRec(scope,id);if(!m)return;
+  const cloud=cloudMetaOf(m);
+  if(cloud){await previewSharedFile(cloud,m.name);return}
   const d=await getFileData(m);
   if(!d){toast('文件内容不在本机（仅存于原上传设备），无法预览');return}
   previewData(m.name,d);
 }
 async function downloadFile(scope,id){
   const m=_fileRec(scope,id);if(!m)return;
+  const cloud=cloudMetaOf(m);
+  if(cloud){
+    try{const url=await signedLegalUrl(cloud);const a=document.createElement('a');a.href=url;a.download=m.name;a.click()}
+    catch(err){toast('下载失败：'+storageErrorMessage(err))}
+    return;
+  }
   const d=await getFileData(m);
   if(!d){toast('文件内容不在本机（仅存于原上传设备），无法下载');return}
   const a=document.createElement('a');a.href=d;a.download=m.name;a.click();
 }
 function downloadMat(id){downloadFile('case',id)}
-function delMat(id){if(!confirm('确定删除该材料？'))return;idbDel(id);curCase.materials=curCase.materials.filter(m=>m.id!==id);save();renderLitDetail();toast('已删除')}
+async function delMat(id){
+  if(!confirm('确定删除该材料？'))return;
+  const m=curCase&&curCase.materials.find(x=>x.id===id);
+  try{await removeCloudFile(m)}catch(err){toast('删除云端文件失败：'+storageErrorMessage(err));return}
+  idbDel(id);curCase.materials=curCase.materials.filter(x=>x.id!==id);save();renderLitDetail();toast('已删除');
+}
 function litArrange(c){
   let html=`<div class="panel"><div class="panel-hd"><h3>案件相关安排</h3><span class="spacer"></span><button class="btn btn-sm btn-primary" onclick="openArrModal()">＋ 新增安排</button></div>
   <div class="panel-bd" style="padding:0"><table class="tbl"><colgroup><col style="width:11%"><col style="width:8%"><col style="width:10%"><col style="width:22%"><col style="width:16%"><col style="width:19%"><col style="width:14%"></colgroup>
@@ -2624,7 +2679,7 @@ function fpFileSection(){
   if(!m.files.length)html+='<div class="empty">暂无文件，点击上方区域上传</div>';
   else{
     html+='<table class="tbl"><colgroup><col style="width:6%"><col style="width:36%"><col style="width:12%"><col style="width:12%"><col style="width:16%"><col style="width:18%"></colgroup><thead><tr><th></th><th>文件名</th><th>格式</th><th class="num">大小</th><th>上传时间</th><th>操作</th></tr></thead><tbody>';
-    m.files.forEach(f=>{html+=`<tr><td class="center">${fmtIcon(f.name)}</td><td>${esc(f.name)}</td><td><span class="tag tag-gray">.${esc(f.ext)}</span> <span class="tag ${f.data?'tag-blue':'tag-orange'}">${f.data?'云端':'本地'}</span></td><td class="num">${f.size}</td><td>${esc(f.time)}</td><td style="white-space:nowrap">${f.data?'':`<button class="btn btn-sm btn-primary" onclick="uploadToCloud('fp','${f.id}')">⇪ 传云端</button> `}<button class="btn btn-sm" onclick="previewFpMat('${f.id}')">👁 预览</button> <button class="btn btn-sm" onclick="downloadFpMat('${f.id}')">⬇ 下载</button> <button class="btn btn-sm btn-danger" onclick="delFpMat('${f.id}')">删除</button></td></tr>`});
+    m.files.forEach(f=>{html+=`<tr><td class="center">${fmtIcon(f.name)}</td><td>${esc(f.name)}</td><td><span class="tag tag-gray">.${esc(f.ext)}</span> ${fileStateTag(f)}</td><td class="num">${f.size}</td><td>${esc(f.time)}</td><td style="white-space:nowrap">${isCloudFile(f)?'':`<button class="btn btn-sm btn-primary" onclick="uploadToCloud('fp','${f.id}')">⇪ ${f.data?'迁移云端':'传云端'}</button> `}<button class="btn btn-sm" onclick="previewFpMat('${f.id}')">👁 预览</button> <button class="btn btn-sm" onclick="downloadFpMat('${f.id}')">⬇ 下载</button> <button class="btn btn-sm btn-danger" onclick="delFpMat('${f.id}')">删除</button></td></tr>`});
     html+='</tbody></table>';
   }
   return html+'</div>';
@@ -2650,7 +2705,12 @@ function bindFpDropzone(){
   }
 }
 function downloadFpMat(id){downloadFile('fp',id)}
-function delFpMat(id){if(!confirm('确定删除该文件？'))return;idbDel(id);curFpMod.files=curFpMod.files.filter(m=>m.id!==id);save();renderFpRecords();toast('已删除')}
+async function delFpMat(id){
+  if(!confirm('确定删除该文件？'))return;
+  const m=curFpMod&&curFpMod.files.find(x=>x.id===id);
+  try{await removeCloudFile(m)}catch(err){toast('删除云端文件失败：'+storageErrorMessage(err));return}
+  idbDel(id);curFpMod.files=curFpMod.files.filter(x=>x.id!==id);save();renderFpRecords();toast('已删除');
+}
 
 /* ==================== 数据导入导出 ==================== */
 function exportData(){
@@ -3004,7 +3064,7 @@ function bizMaterial(c){
   if(!c.materials.length)html+='<div class="empty">暂无相关材料</div>';
   else{
     html+='<table class="tbl"><colgroup><col style="width:6%"><col style="width:34%"><col style="width:12%"><col style="width:12%"><col style="width:16%"><col style="width:20%"></colgroup><thead><tr><th></th><th>文件名</th><th>格式</th><th class="num">大小</th><th>上传时间</th><th>操作</th></tr></thead><tbody>';
-    c.materials.forEach(m=>{html+=`<tr><td class="center">${fmtIcon(m.name)}</td><td>${esc(m.name)}</td><td><span class="tag tag-gray">.${esc(m.ext)}</span> <span class="tag ${m.data?'tag-blue':'tag-orange'}">${m.data?'云端':'本地'}</span></td><td class="num">${m.size}</td><td>${esc(m.time)}</td><td style="white-space:nowrap">${m.data?'':`<button class="btn btn-sm btn-primary" onclick="uploadToCloud('biz','${m.id}')">⇪ 传云端</button> `}<button class="btn btn-sm" onclick="previewBizMat('${m.id}')">👁 预览</button> <button class="btn btn-sm" onclick="downloadBizMat('${m.id}')">⬇ 下载</button> <button class="btn btn-sm btn-danger" onclick="delBizMat('${m.id}')">删除</button></td></tr>`});
+    c.materials.forEach(m=>{html+=`<tr><td class="center">${fmtIcon(m.name)}</td><td>${esc(m.name)}</td><td><span class="tag tag-gray">.${esc(m.ext)}</span> ${fileStateTag(m)}</td><td class="num">${m.size}</td><td>${esc(m.time)}</td><td style="white-space:nowrap">${isCloudFile(m)?'':`<button class="btn btn-sm btn-primary" onclick="uploadToCloud('biz','${m.id}')">⇪ ${m.data?'迁移云端':'传云端'}</button> `}<button class="btn btn-sm" onclick="previewBizMat('${m.id}')">👁 预览</button> <button class="btn btn-sm" onclick="downloadBizMat('${m.id}')">⬇ 下载</button> <button class="btn btn-sm btn-danger" onclick="delBizMat('${m.id}')">删除</button></td></tr>`});
     html+='</tbody></table>';
   }
   return html+'</div>';
@@ -3030,7 +3090,12 @@ function bindBizDropzone(c){
   }
 }
 function downloadBizMat(id){downloadFile('biz',id)}
-function delBizMat(id){if(!confirm('确定删除该材料？'))return;idbDel(id);curClient.materials=curClient.materials.filter(m=>m.id!==id);save();renderBizDetail();toast('已删除')}
+async function delBizMat(id){
+  if(!confirm('确定删除该材料？'))return;
+  const m=curClient&&curClient.materials.find(x=>x.id===id);
+  try{await removeCloudFile(m)}catch(err){toast('删除云端文件失败：'+storageErrorMessage(err));return}
+  idbDel(id);curClient.materials=curClient.materials.filter(x=>x.id!==id);save();renderBizDetail();toast('已删除');
+}
 
 /* ==================== Excel 批量导入（费用） ==================== */
 function xlsxReady(){return typeof XLSX!=='undefined'}
@@ -4640,7 +4705,7 @@ function renderDocs(){
   const cnt=document.getElementById('docCount');if(cnt)cnt.textContent=currentDocCategory+' · 共 '+list.length+' 个文件';
   let html='<table class="tbl"><colgroup><col style="width:7%"><col style="width:31%"><col style="width:12%"><col style="width:15%"><col style="width:11%"><col style="width:24%"></colgroup><thead><tr><th></th><th>文件名称</th><th>分类</th><th>上传时间</th><th class="num">大小</th><th>操作</th></tr></thead><tbody>';
   if(!list.length)html+='<tr><td colspan="6"><div class="empty">当前分类暂无文书</div></td></tr>';
-  list.forEach(f=>{html+=`<tr><td class="center">${fmtIcon(f.name)}</td><td>${esc(f.name)}</td><td><span class="tag tag-gray">${esc(f.category||currentDocCategory)}</span></td><td>${esc(f.time)}</td><td class="num">${esc(f.size)}</td><td style="white-space:nowrap"><button class="btn btn-sm" onclick="previewDocFile('${f.id}')">预览</button> <button class="btn btn-sm" onclick="downloadDocFile('${f.id}')">下载</button> <button class="btn btn-sm" onclick="editDocFile('${f.id}')">编辑</button> <button class="btn btn-sm btn-danger" onclick="delDocFile('${f.id}')">删除</button></td></tr>`});
+  list.forEach(f=>{html+=`<tr><td class="center">${fmtIcon(f.name)}</td><td>${esc(f.name)}<div style="margin-top:5px">${fileStateTag(f)}</div></td><td><span class="tag tag-gray">${esc(f.category||currentDocCategory)}</span></td><td>${esc(f.time)}</td><td class="num">${esc(f.size)}</td><td style="white-space:nowrap">${isCloudFile(f)?'':`<button class="btn btn-sm btn-primary" onclick="uploadToCloud('doc','${f.id}')">⇪ ${f.data?'迁移云端':'传云端'}</button> `}<button class="btn btn-sm" onclick="previewDocFile('${f.id}')">预览</button> <button class="btn btn-sm" onclick="downloadDocFile('${f.id}')">下载</button> <button class="btn btn-sm" onclick="editDocFile('${f.id}')">编辑</button> <button class="btn btn-sm btn-danger" onclick="delDocFile('${f.id}')">删除</button></td></tr>`});
   wrap.innerHTML=html+'</tbody></table>';
   bindDocDropzone();
 }
@@ -4667,7 +4732,7 @@ async function downloadDocFile(id){
 }
 async function delDocFile(id){
   const f=(DB.docFiles||[]).find(x=>x.id===id);if(!f||!confirm('确定删除该文书文件？'))return;
-  try{if(f.storage)await sb.storage.from(FILE_BUCKET).remove([f.storage.path])}catch(e){}
+  try{await removeCloudFile(f)}catch(e){toast('删除云端文件失败：'+storageErrorMessage(e));return}
   idbDel(id);DB.docFiles=DB.docFiles.filter(x=>x.id!==id);save();renderDocs();toast('已删除');
 }
 
