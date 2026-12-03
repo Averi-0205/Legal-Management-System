@@ -659,9 +659,11 @@ table.tbl tbody tr:last-child td:last-child{border-bottom-right-radius:15px}
 .process-node-file{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:9px;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.76);font-size:10.5px;color:var(--sub);max-width:260px;font-family:inherit;cursor:pointer;transition:.15s}
 .process-node-file:hover,.process-node-file:focus-visible{color:var(--primary);background:rgba(255,255,255,.78);border-color:rgba(106,111,214,.28);outline:none}
 .process-node-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hearing-reminder-panel{border:1px solid var(--glass-line);border-radius:var(--radius);overflow:hidden;background:rgba(255,255,255,.24)}
-.hearing-reminder-hd{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.hearing-reminder-hd h3{font-size:15px}.hearing-reminder-hd .spacer{flex:1}
+.hearing-reminder-panel{border:1px solid rgba(255,255,255,.78);border-radius:24px;overflow:hidden;background:linear-gradient(135deg,rgba(255,255,255,.62),rgba(238,241,255,.5));box-shadow:0 16px 38px rgba(78,83,128,.09)}
+.hearing-reminder-hd{display:flex;align-items:center;gap:18px;padding:22px 24px 18px;border-bottom:1px solid rgba(120,123,140,.12);flex-wrap:wrap;background:linear-gradient(135deg,rgba(255,255,255,.34),rgba(235,238,252,.22))}
+.hearing-reminder-heading{min-width:180px}.hearing-reminder-kicker{display:block;color:#b04444;font-size:11px;font-weight:800;margin-bottom:4px;letter-spacing:.08em}.hearing-reminder-hd h1{font-size:30px;line-height:1.15;color:var(--text)}
+.hearing-reminder-hd .spacer{flex:1}
+.hearing-reminder-total{display:flex;align-items:baseline;gap:8px;min-width:112px;justify-content:flex-end}.hearing-reminder-total b{font-size:34px;line-height:1;color:#b04444;font-variant-numeric:tabular-nums}.hearing-reminder-total span{font-size:12px;color:var(--sub);font-weight:700}
 .hearing-reminder-grid{display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(150px,1.1fr) 76px 92px;gap:10px;align-items:center;padding:11px 18px;border-bottom:1px solid rgba(120,123,140,.09)}
 .hearing-reminder-grid:last-child{border-bottom:none}
 .hearing-reminder-head{font-size:11px;color:var(--sub);font-weight:700;background:rgba(255,255,255,.3);padding-top:8px;padding-bottom:8px}
@@ -670,10 +672,13 @@ table.tbl tbody tr:last-child td:last-child{border-bottom-right-radius:15px}
 .hearing-time{color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
 .hearing-level{justify-self:start}.hearing-countdown{justify-self:end;font-size:11.5px;font-weight:800;color:#b04444;background:rgba(207,91,91,.1);border:1px solid rgba(207,91,91,.2);border-radius:999px;padding:3px 9px;white-space:nowrap}
 .hearing-reminder-empty{padding:30px 18px;text-align:center;color:var(--sub);font-size:12.5px}
+.hearing-inline-input{width:100%;padding:6px 9px;border:1px solid rgba(106,111,214,.18);border-radius:9px;background:rgba(255,255,255,.54);color:var(--text);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;transition:.15s}
+.hearing-inline-input:focus{outline:none;border-color:rgba(106,111,214,.52);box-shadow:0 0 0 3px rgba(106,111,214,.1);background:rgba(255,255,255,.82)}
+@media(max-width:760px){.info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .msg-item.hearing-pinned{background:rgba(207,91,91,.09);border-color:rgba(207,91,91,.24);box-shadow:0 3px 12px rgba(178,68,68,.05)}
 .msg-item.hearing-pinned:hover{background:rgba(207,91,91,.14)}
 .msg-item.hearing-pinned .t{font-weight:700}
-@media(max-width:640px){.hearing-reminder-grid{grid-template-columns:minmax(120px,1.2fr) minmax(126px,1fr);padding:10px 14px}.hearing-reminder-head{display:none}.hearing-level{grid-column:1}.hearing-countdown{grid-column:2;grid-row:2;justify-self:start}}
+@media(max-width:640px){.hearing-reminder-hd{padding:17px 16px;gap:12px}.hearing-reminder-hd h1{font-size:25px}.hearing-reminder-total b{font-size:28px}.hearing-reminder-grid{grid-template-columns:minmax(120px,1.2fr) minmax(126px,1fr);padding:10px 14px}.hearing-reminder-head{display:none}.hearing-level{grid-column:1}.hearing-countdown{grid-column:2;grid-row:2;justify-self:start}}
 @media(max-width:760px){.case-folder-grid{grid-template-columns:1fr}}
 .mobile-keep,.info-block .txt,.timeline .tl-note{background:rgba(255,255,255,.4);border-color:rgba(255,255,255,.68);border-radius:15px}
 .modal{background:rgba(248,249,253,.87);border-radius:24px;box-shadow:0 26px 80px rgba(43,48,78,.19)}
@@ -954,8 +959,8 @@ body.app-active #appWindowChrome{display:flex;position:fixed;left:31px;right:31p
         <h1 id="wl-title">欢迎使用法务管理系统</h1>
         <p id="wl-date"></p>
       </div>
+      <div id="dashCockpit"></div>
       <div class="dash-video-hero" id="dashHero"></div>
-      <div class="glass-panel" style="padding:20px 22px" id="dashCockpit"></div>
       <div class="qcircles hidden">
         <button class="qbtn" onclick="go('todo')"><span class="cir"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="3.5"/><path d="M3.5 10h17"/><path d="M8 3v4M16 3v4"/><circle cx="8.5" cy="14.5" r="0.8" fill="currentColor"/><circle cx="12" cy="14.5" r="0.8" fill="currentColor"/><circle cx="15.5" cy="14.5" r="0.8" fill="currentColor"/></svg></span><span>待办事项</span></button>
         <button class="qbtn" onclick="go('consult')"><span class="cir"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5a2.5 2.5 0 0 1 2.5-2.5h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span><span>任务下发</span></button>
@@ -1984,18 +1989,41 @@ function setErr(id,msg){const e=document.getElementById(id);e.style.borderColor=
 const LIT_TABS=[['overview','案件总览'],['process','案件进程'],['cost','案件费用'],['arrange','相关安排'],['review','复盘']];
 let curCase=null,litTab='overview',litFolderMode='';
 
-function nextHearingForCase(c){
+function nextHearingArrangementForCase(c){
   const todayKey=tdToday();
   const now=new Date();
   const hearings=(c.arrangements||[])
     .filter(a=>a&&!a.done&&a.type==='开庭'&&isDateKey(a.date))
     .sort((a,b)=>(a.date+' '+(a.time||'')).localeCompare(b.date+' '+(b.time||'')));
-  const next=hearings.find(a=>{
+  return hearings.find(a=>{
     if(a.date>todayKey)return true;
     if(a.date<todayKey)return false;
     return new Date(a.date+'T'+(a.time||'23:59')+':00')>=now;
-  });
+  })||null;
+}
+function nextHearingForCase(c){
+  const next=nextHearingArrangementForCase(c);
   return next?`${next.date}${next.time?' '+next.time:''}`:'待定';
+}
+function nextHearingInputValue(c){
+  const next=nextHearingArrangementForCase(c);
+  return next?(next.date+'T'+(next.time||'09:00')):'';
+}
+function updateCaseNextHearing(caseId,value){
+  const c=DB.cases.find(x=>x.id===caseId);if(!c)return;
+  const current=nextHearingArrangementForCase(c);
+  if(!value){
+    if(!current)return;
+    if(!confirm('确定清除该案件的下次开庭安排？')){renderLitDetail();return}
+    c.arrangements=(c.arrangements||[]).filter(a=>a!==current);
+    save();renderLitDetail();toast('下次开庭安排已清除');return;
+  }
+  const match=/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(value);
+  if(!match){renderLitDetail();toast('请选择有效的下次开庭时间');return}
+  const date=match[1],time=match[2];
+  if(current)Object.assign(current,{date,time,type:'开庭',done:false});
+  else(c.arrangements=c.arrangements||[]).push({id:uid(),date,time,type:'开庭',title:'下次开庭',location:'',note:'',done:false});
+  save();renderLitDetail();toast('下次开庭时间已更新');
 }
 function renderLitList(){
   const kw=document.getElementById('litSearch').value.trim();
@@ -2054,13 +2082,12 @@ function litOverview(c){
   </div></div></section>`;
 }
 function litDetail(c){
-  const nextHearing=(c.arrangements||[]).filter(a=>a.type==='开庭'&&!a.done&&a.date).sort((a,b)=>a.date.localeCompare(b.date))[0];
   return `<div class="panel case-module-panel"><div class="panel-hd"><h3>案件信息</h3><span class="spacer"></span><button class="btn btn-sm" onclick="openCaseModal('${c.id}')">✎ 编辑</button></div>
   <div class="panel-bd">
   <div class="info-grid">
   ${infoCell('案件名称',esc(c.name))}${infoCell('案号',esc(c.caseNo))}${infoCell('案由','合同纠纷')}${infoCell('受理法院',esc(c.court))}
   ${infoCell('我方角色',esc(c.role))}${infoCell('对方当事人',esc(c.oppo))}${infoCell('承办法官','李法官')}${infoCell('联系电话','021-5882xxxx')}
-  ${infoCell('立案日期',esc(c.filingDate))}${infoCell('下次开庭时间',nextHearing?nextHearing.date+(nextHearing.time?' '+nextHearing.time:''):'待定')}${infoCell('案件状态',`<span class="tag tag-blue">${esc(c.status)}</span>`)}${infoCell('争议标的额（元）',`<span class="num">${money(c.amount)}</span>`)}
+  ${infoCell('立案日期',esc(c.filingDate))}<div class="info-item"><div class="k">下次开庭时间</div><div class="v"><input class="hearing-inline-input" id="caseNextHearingInput" type="datetime-local" value="${nextHearingInputValue(c)}" onchange="updateCaseNextHearing('${c.id}',this.value)" aria-label="下次开庭时间"></div></div>${infoCell('案件状态',`<span class="tag tag-blue">${esc(c.status)}</span>`)}${infoCell('争议标的额（元）',`<span class="num">${money(c.amount)}</span>`)}
   </div></div></div>`;
 }
 function processNodeFiles(c,nodeId){return(c.otherMaterials||[]).filter(f=>f.processNodeId===nodeId)}
@@ -4980,7 +5007,7 @@ function hearingCaseAction(c){
 }
 function buildHearingReminderHTML(){
   const rows=upcomingMonthHearings();
-  return `<div class="hearing-reminder-panel"><div class="hearing-reminder-hd"><h3>开庭提醒</h3><span class="sub">本月 ${rows.length} 场 · 按开庭时间排序</span><span class="spacer"></span><span class="tag tag-red">本月日程</span></div>
+  return `<div class="hearing-reminder-panel"><div class="hearing-reminder-hd"><div class="hearing-reminder-heading"><span class="hearing-reminder-kicker">CASE HEARING</span><h1>开庭提醒</h1></div><span class="sub">本月安排 · 按开庭时间排序</span><span class="spacer"></span><div class="hearing-reminder-total"><b>${rows.length}</b><span>场待开庭</span></div></div>
     <div class="hearing-reminder-grid hearing-reminder-head"><span>案件名称</span><span>开庭时间</span><span>审级</span><span style="text-align:right">倒计时</span></div>
     ${rows.length?rows.map(({c,a})=>`<div class="hearing-reminder-grid hearing-reminder-row" role="button" tabindex="0" onclick="${hearingCaseAction(c)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${hearingCaseAction(c)}}"><span class="hearing-case" title="${esc(c.name)}">${esc(c.name)}</span><span class="hearing-time">${esc(a.date)} ${esc(a.time||'时间待定')}</span><span class="tag tag-blue hearing-level">${esc(hearingLevelText(c))}</span><span class="hearing-countdown">${hearingCountdownText(a.date)}</span></div>`).join(''):'<div class="hearing-reminder-empty">本月暂无待开庭安排</div>'}
   </div>`;
