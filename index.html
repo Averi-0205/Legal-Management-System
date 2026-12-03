@@ -107,13 +107,19 @@ table.tbl tfoot tr{background:#f4f4f4}
 .tab.on{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
 /* 时间轴 */
 .timeline{position:relative;padding-left:26px}
-.timeline:before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.timeline:before{content:"";position:absolute;left:9px;top:6px;bottom:6px;width:2px;background:var(--line)}
 .tl-item{position:relative;padding-bottom:22px}
 .tl-item:last-child{padding-bottom:0}
-.tl-dot{position:absolute;left:-26px;top:3px;width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.8);border:3px solid var(--primary)}
-.tl-dot.done{background:var(--primary)}
+.tl-dot{position:absolute;left:-26px;top:1px;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.88);border:2px solid var(--primary);color:var(--primary);font-size:10px;font-weight:800;line-height:1}
+.tl-dot.done{background:var(--primary);color:#fff}
 .tl-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.tl-head b{font-size:14px}
+.tl-title-btn{border:none;background:none;color:var(--text);font:inherit;font-size:14px;font-weight:700;padding:2px 4px;border-radius:8px;cursor:pointer;transition:.15s}
+.tl-title-btn:hover,.tl-title-btn:focus-visible{background:rgba(255,255,255,.62);color:var(--primary);outline:none}
+.proc-action-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.proc-action-card{border:1px solid var(--glass-line);background:rgba(255,255,255,.5);border-radius:14px;padding:16px 10px;cursor:pointer;color:var(--text);font:inherit;transition:.16s;display:flex;flex-direction:column;align-items:center;gap:8px}
+.proc-action-card:hover{background:rgba(255,255,255,.78);border-color:rgba(106,111,214,.28);transform:translateY(-1px)}
+.proc-action-card b{font-size:13px}.proc-action-card small{font-size:10.5px;color:var(--sub);text-align:center;line-height:1.45}
+@media(max-width:560px){.proc-action-grid{grid-template-columns:1fr}}
 .tl-date{color:var(--sub);font-size:12.5px}
 .tl-note{margin-top:6px;color:#4a4d5e;font-size:13px;line-height:1.7;background:rgba(255,255,255,0.3);border:1px solid var(--line);border-radius:12px;padding:10px 12px;white-space:pre-wrap;word-break:break-word}
 /* 上传 */
@@ -650,8 +656,24 @@ table.tbl tbody tr:last-child td:last-child{border-bottom-right-radius:15px}
 .case-library-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .case-library-bar h3{font-size:18px}
 .process-node-files{margin:8px 0 0 25px;display:flex;flex-wrap:wrap;gap:6px}
-.process-node-file{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:9px;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.76);font-size:10.5px;color:var(--sub);max-width:260px}
+.process-node-file{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:9px;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.76);font-size:10.5px;color:var(--sub);max-width:260px;font-family:inherit;cursor:pointer;transition:.15s}
+.process-node-file:hover,.process-node-file:focus-visible{color:var(--primary);background:rgba(255,255,255,.78);border-color:rgba(106,111,214,.28);outline:none}
 .process-node-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hearing-reminder-panel{border:1px solid var(--glass-line);border-radius:var(--radius);overflow:hidden;background:rgba(255,255,255,.24)}
+.hearing-reminder-hd{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.hearing-reminder-hd h3{font-size:15px}.hearing-reminder-hd .spacer{flex:1}
+.hearing-reminder-grid{display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(150px,1.1fr) 76px 92px;gap:10px;align-items:center;padding:11px 18px;border-bottom:1px solid rgba(120,123,140,.09)}
+.hearing-reminder-grid:last-child{border-bottom:none}
+.hearing-reminder-head{font-size:11px;color:var(--sub);font-weight:700;background:rgba(255,255,255,.3);padding-top:8px;padding-bottom:8px}
+.hearing-reminder-row{cursor:pointer;font-size:12.5px;transition:.15s}.hearing-reminder-row:hover{background:rgba(255,255,255,.5)}
+.hearing-case{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hearing-time{color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hearing-level{justify-self:start}.hearing-countdown{justify-self:end;font-size:11.5px;font-weight:800;color:#b04444;background:rgba(207,91,91,.1);border:1px solid rgba(207,91,91,.2);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.hearing-reminder-empty{padding:30px 18px;text-align:center;color:var(--sub);font-size:12.5px}
+.msg-item.hearing-pinned{background:rgba(207,91,91,.09);border-color:rgba(207,91,91,.24);box-shadow:0 3px 12px rgba(178,68,68,.05)}
+.msg-item.hearing-pinned:hover{background:rgba(207,91,91,.14)}
+.msg-item.hearing-pinned .t{font-weight:700}
+@media(max-width:640px){.hearing-reminder-grid{grid-template-columns:minmax(120px,1.2fr) minmax(126px,1fr);padding:10px 14px}.hearing-reminder-head{display:none}.hearing-level{grid-column:1}.hearing-countdown{grid-column:2;grid-row:2;justify-self:start}}
 @media(max-width:760px){.case-folder-grid{grid-template-columns:1fr}}
 .mobile-keep,.info-block .txt,.timeline .tl-note{background:rgba(255,255,255,.4);border-color:rgba(255,255,255,.68);border-radius:15px}
 .modal{background:rgba(248,249,253,.87);border-radius:24px;box-shadow:0 26px 80px rgba(43,48,78,.19)}
@@ -1940,12 +1962,13 @@ function dashSearch(q){
 }
 
 /* ==================== 通用弹窗 ==================== */
-function openModal(title,bodyHTML,onOk,okText){
+function openModal(title,bodyHTML,onOk,okText,cancelText){
   const r=document.getElementById('modalRoot');
+  const cancel=cancelText===null?'':`<button class="btn" onclick="closeModal()">${esc(cancelText||'取消')}</button>`;
   r.innerHTML=`<div class="modal-mask" onclick="if(event.target===this)closeModal()">
     <div class="modal"><div class="modal-hd"><h3>${esc(title)}</h3><span class="x" onclick="closeModal()">✕</span></div>
     <div class="modal-bd">${bodyHTML}</div>
-    <div class="modal-ft"><button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="modalOk">${esc(okText||'保存')}</button></div></div></div>`;
+    <div class="modal-ft">${cancel}<button class="btn btn-primary" id="modalOk">${esc(okText||'保存')}</button></div></div></div>`;
   document.getElementById('modalOk').onclick=async()=>{
     const btn=document.getElementById('modalOk');if(!btn||btn.disabled)return;
     btn.disabled=true;
@@ -2045,22 +2068,28 @@ function litProcess(c){
   let html=`<div class="panel"><div class="panel-hd"><h3>案件进程节点</h3><span class="spacer"></span><button class="btn btn-sm" onclick="openProcModal()">＋ 添加进程节点</button></div><div class="panel-bd">`;
   if(!c.process.length)html+='<div class="empty">暂无进程记录</div>';
   else{
-    html+='<div class="timeline">'+[...c.process].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map(p=>{
+    html+='<div class="timeline">'+[...c.process].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map((p,index)=>{
       const files=processNodeFiles(c,p.id);
-      return `<div class="tl-item"><div class="tl-dot ${p.done?'done':''}"></div>
-      <div class="tl-head"><b>${esc(p.title)}</b><span class="tl-date">${esc(p.date)}</span>
-      <button class="btn btn-sm" onclick="openProcModalById('${p.id}')">编辑</button>
-      <button class="btn btn-sm btn-danger" onclick="openProcDeleteMenu('${p.id}')">删除</button>
-      <button class="btn btn-sm" onclick="chooseProcessFiles('${p.id}')">上传</button>
-      <button class="btn btn-sm" onclick="previewProcessFiles('${p.id}')">预览</button>
+      return `<div class="tl-item"><div class="tl-dot ${p.done?'done':''}">${index+1}</div>
+      <div class="tl-head"><button type="button" class="tl-title-btn" onclick="openProcActions('${p.id}')" title="点击查看节点操作">${esc(p.title)}</button><span class="tl-date">${esc(p.date)}</span>
       <input type="file" class="hidden" data-process-file="${p.id}" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg" onchange="uploadProcessFiles(event,'${p.id}')">
       </div>
       ${p.note?`<div class="tl-note">${esc(p.note)}</div>`:''}
-      ${files.length?`<div class="process-node-files">${files.map(f=>`<span class="process-node-file">${fmtIcon(f.name)}<span>${esc(f.name)}</span></span>`).join('')}</div>`:''}</div>`;
+      ${files.length?`<div class="process-node-files">${files.map(f=>`<button type="button" class="process-node-file" onclick="previewFile('case','${f.id}')" title="预览 ${esc(f.name)}">${fmtIcon(f.name)}<span>${esc(f.name)}</span></button>`).join('')}</div>`:''}</div>`;
     }).join('')+'</div>';
   }
   return html+'</div></div>';
 }
+function openProcActions(nodeId){
+  const node=curCase&&curCase.process.find(p=>p.id===nodeId);if(!node)return;
+  const fileCount=processNodeFiles(curCase,nodeId).length;
+  openModal('进程节点操作',`<div class="request-detail"><div class="sub">节点 ${processIndexOf(nodeId)+1}</div><h4 style="margin-top:6px">${esc(node.title)}</h4><div class="sub" style="margin-top:6px">${esc(node.date)} · ${node.done?'已完成':'进行中'} · ${fileCount} 个文件</div></div><div class="proc-action-grid">
+    <button type="button" class="proc-action-card" onclick="closeModal();openProcModalById('${node.id}')"><b>编辑</b><small>修改节点信息</small></button>
+    <button type="button" class="proc-action-card" onclick="openProcDeleteMenu('${node.id}')"><b>删除</b><small>选择删除文件或节点</small></button>
+    <button type="button" class="proc-action-card" onclick="chooseProcessFiles('${node.id}')"><b>上传</b><small>上传后点击文件名预览</small></button>
+  </div>`,()=>true,'关闭',null);
+}
+function processIndexOf(nodeId){return Math.max(0,[...curCase.process].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).findIndex(p=>p.id===nodeId))}
 function openProcModalById(id){const idx=curCase.process.findIndex(p=>p.id===id);if(idx>=0)openProcModal(idx)}
 function openProcModal(idx){
   const c=curCase;const p=idx!=null?c.process[idx]:{id:uid(),date:today(),title:'',note:'',done:true};
@@ -2076,7 +2105,7 @@ function openProcModal(idx){
     save();renderLitDetail();toast('已保存');return true;
   });
 }
-function chooseProcessFiles(nodeId){const input=document.querySelector(`[data-process-file="${nodeId}"]`);if(input)input.click()}
+function chooseProcessFiles(nodeId){const input=document.querySelector(`[data-process-file="${nodeId}"]`);if(!input)return;closeModal();input.click()}
 async function uploadProcessFiles(event,nodeId){
   const files=[...(event.target.files||[])];event.target.value='';
   const node=curCase.process.find(p=>p.id===nodeId);if(!node||!files.length)return;
@@ -2091,13 +2120,6 @@ async function uploadProcessFiles(event,nodeId){
   }
   save();renderLitDetail();
   if(errors.length)toast('部分文件上传失败：'+errors.slice(0,2).join('；'));else toast('进程文件已上传到其他诉讼材料');
-}
-function previewProcessFiles(nodeId){
-  const files=processNodeFiles(curCase,nodeId);
-  if(!files.length){toast('该进程节点暂无文件');return}
-  if(files.length===1){previewFile('case',files[0].id);return}
-  const body='<div class="request-detail"><div class="sub">请选择需要预览的文件，关闭预览后将停留在案件进程。</div></div><div class="support-ticket-grid">'+files.map(f=>`<article class="support-ticket-card"><div class="support-ticket-head">${fileStateTag(f)}</div><h3>${esc(f.name)}</h3><div class="support-ticket-meta">${esc(f.sourceNodeTitle||'进程节点文件')}</div><div class="support-ticket-actions"><button class="btn btn-sm btn-primary" onclick="previewFile('case','${f.id}')">预览</button></div></article>`).join('')+'</div>';
-  openModal('进程节点文件',body,()=>true,'关闭');
 }
 function openProcDeleteMenu(nodeId){
   const node=curCase.process.find(p=>p.id===nodeId);if(!node)return;
@@ -4934,14 +4956,49 @@ function buildTaskDashHTML(){
   if(!list.length)return'';
   return `<div class="panel task-top-panel" style="margin-bottom:16px"><div class="panel-hd"><h3>法务主管下发任务</h3><span class="sub">置顶待办</span></div><div class="panel-bd">${list.map(t=>`<div class="task-top-item" onclick="go('consult')"><span class="tt">${esc(plainText(t.title))}</span><span class="td">${esc(t.due||'未定期限')}</span><span class="tag tag-orange">任务</span></div>`).join('')}</div></div>`;
 }
+function upcomingMonthHearings(){
+  const todayKey=today(),month=todayKey.slice(0,7),rows=[];
+  (DB.cases||[]).forEach(c=>(c.arrangements||[]).forEach(a=>{
+    if(a&&!a.done&&a.type==='开庭'&&isDateKey(a.date)&&a.date>=todayKey&&a.date.slice(0,7)===month)rows.push({c,a});
+  }));
+  return rows.sort((x,y)=>(x.a.date||'').localeCompare(y.a.date||'')||String(x.a.time||'').localeCompare(String(y.a.time||'')||''));
+}
+function hearingLevelText(c){
+  const status=String(c&&c.status||'').trim();
+  return ({'诉前':'诉前','一审中':'一审','二审中':'二审','执行中':'执行','已结案':'已结案'})[status]||status||'未标注';
+}
+function hearingDaysLeft(dateKey){
+  const target=new Date(dateKey+'T00:00:00'),base=new Date(today()+'T00:00:00');
+  return Math.max(0,Math.round((target-base)/86400000));
+}
+function hearingCountdownText(dateKey){
+  const days=hearingDaysLeft(dateKey);
+  return days===0?'今天':('还剩 '+days+' 天');
+}
+function hearingCaseAction(c){
+  return `go('lit');openCase('${c.id}');litTab='arrange';renderLitDetail()`;
+}
+function buildHearingReminderHTML(){
+  const rows=upcomingMonthHearings();
+  return `<div class="hearing-reminder-panel"><div class="hearing-reminder-hd"><h3>开庭提醒</h3><span class="sub">本月 ${rows.length} 场 · 按开庭时间排序</span><span class="spacer"></span><span class="tag tag-red">本月日程</span></div>
+    <div class="hearing-reminder-grid hearing-reminder-head"><span>案件名称</span><span>开庭时间</span><span>审级</span><span style="text-align:right">倒计时</span></div>
+    ${rows.length?rows.map(({c,a})=>`<div class="hearing-reminder-grid hearing-reminder-row" role="button" tabindex="0" onclick="${hearingCaseAction(c)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${hearingCaseAction(c)}}"><span class="hearing-case" title="${esc(c.name)}">${esc(c.name)}</span><span class="hearing-time">${esc(a.date)} ${esc(a.time||'时间待定')}</span><span class="tag tag-blue hearing-level">${esc(hearingLevelText(c))}</span><span class="hearing-countdown">${hearingCountdownText(a.date)}</span></div>`).join(''):'<div class="hearing-reminder-empty">本月暂无待开庭安排</div>'}
+  </div>`;
+}
 function buildMsgHTML(){
   const start=today(),from=addDays(today(),-3),end=addDays(today(),3),items=[];
+  const pinned=upcomingMonthHearings(),pinnedKeys=new Set(pinned.map(({c,a})=>c.id+'|'+(a.id||(a.date+'|'+a.time+'|'+a.title))));
   visibleTodos().filter(t=>!t.done&&t.date&&t.date>=from&&t.date<=end).forEach(t=>items.push({date:t.date,title:t.title,tag:t.date<start?'逾期':'待办',tagClass:t.date<start?'tag-red':'tag-orange',kind:'todo',today:t.date===start,action:`go('todo');tdSelect('${t.date}')`}));
   dashTasks().filter(t=>(!t.due||t.due===start)||(t.due>=from&&t.due<=end)).forEach(t=>items.push({date:t.due||start,title:plainText(t.title),tag:t.due<start?'任务逾期':'任务',tagClass:t.due<start?'tag-red':'tag-blue',kind:'task',today:!t.due||t.due===start,action:"go('consult')"}));
-  (DB.cases||[]).forEach(c=>(c.arrangements||[]).forEach(a=>{if(!a.done&&a.date&&a.date>=from&&a.date<=end)items.push({date:a.date,title:'['+a.type+'] '+a.title,tag:a.date<start?'案件逾期':'案件',tagClass:a.date<start?'tag-red':'tag-gray',kind:'case',today:a.date===start,action:`go('lit');openCase('${c.id}')`})}));
+  (DB.cases||[]).forEach(c=>(c.arrangements||[]).forEach(a=>{
+    const key=c.id+'|'+(a.id||(a.date+'|'+a.time+'|'+a.title));
+    if(!a.done&&a.date&&a.date>=from&&a.date<=end&&!(a.type==='开庭'&&pinnedKeys.has(key)))items.push({date:a.date,title:'['+a.type+'] '+a.title,tag:a.date<start?'案件逾期':'案件',tagClass:a.date<start?'tag-red':'tag-gray',kind:'case',today:a.date===start,action:`go('lit');openCase('${c.id}')`});
+  }));
   visibleOutMemos().forEach(g=>(g.records||[]).forEach(r=>{if(r.time===start)items.push({date:r.time,title:'致 '+g.toWho+'：'+plainText(r.content),tag:'便签',tagClass:'tag-gray',kind:'memo',today:false,action:"navMemo('out')"})}));
   items.sort((a,b)=>(b.today-a.today)||(a.date||'9999').localeCompare(b.date||'9999'));
-  return items.length?items.slice(0,12).map(x=>`<div class="msg-item${x.today?' today-pending':''}" onclick="${x.action}"><span class="d">${esc(x.date||'未定')}</span><span class="t">${esc(x.title)}</span><span class="tag ${x.tagClass}">${esc(x.tag)}</span></div>`).join(''):'<div class="msg-none">三日内暂无待办消息</div>';
+  const pinnedHtml=pinned.map(({c,a})=>`<div class="msg-item hearing-pinned" onclick="${hearingCaseAction(c)}"><span class="d">${esc(a.date.slice(5))}</span><span class="t">开庭 · ${esc(c.name)}${a.time?' · '+esc(a.time):''}</span><span class="tag tag-red">本月开庭</span></div>`).join('');
+  const normalHtml=items.slice(0,12).map(x=>`<div class="msg-item${x.today?' today-pending':''}" onclick="${x.action}"><span class="d">${esc(x.date||'未定')}</span><span class="t">${esc(x.title)}</span><span class="tag ${x.tagClass}">${esc(x.tag)}</span></div>`).join('');
+  return pinnedHtml+normalHtml||'<div class="msg-none">三日内暂无待办消息</div>';
 }
 function renderDashMsg(){const box=document.getElementById('msgList');if(box)box.innerHTML=buildMsgHTML()}
 
@@ -5334,7 +5391,7 @@ function renderDash(){
   setText('wl-date','今天是 '+new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'}));
   const hero=document.getElementById('dashHero');if(hero)hero.innerHTML=buildVideoDashboard();
   const dc=document.getElementById('dashCockpit');
-  if(dc)dc.innerHTML=`<div class="panel" style="border:0;background:transparent;box-shadow:none"><div class="panel-hd" style="padding-left:0;padding-right:0"><h3>消息与协作</h3><span class="sub">未来 3 日 · 实时更新</span><span style="flex:1"></span><span class="sub">${roleNameForDash()}</span></div><div class="panel-bd" style="padding:0;display:flex;flex-direction:column;gap:8px">${buildMsgHTML()}</div></div>`;
+  if(dc)dc.innerHTML=buildHearingReminderHTML();
   renderDashMsg();
 }
 function roleNameForDash(){return isSupervisorView()?'法务主管视角':'法务专员 / 管理员视角'}
