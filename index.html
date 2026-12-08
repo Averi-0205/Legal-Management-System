@@ -113,6 +113,7 @@ table.tbl tfoot tr{background:#f4f4f4}
 .tl-dot{position:absolute;left:-26px;top:1px;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.88);border:2px solid var(--primary);color:var(--primary);font-size:10px;font-weight:800;line-height:1}
 .tl-dot.done{background:var(--primary);color:#fff}
 .tl-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tl-hl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
 .tl-title-btn{border:none;background:none;color:var(--text);font:inherit;font-size:14px;font-weight:700;padding:2px 4px;border-radius:8px;cursor:pointer;transition:.15s}
 .tl-title-btn:hover,.tl-title-btn:focus-visible{background:rgba(255,255,255,.62);color:var(--primary);outline:none}
 .proc-action-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -120,7 +121,7 @@ table.tbl tfoot tr{background:#f4f4f4}
 .proc-action-card:hover{background:rgba(255,255,255,.78);border-color:rgba(106,111,214,.28);transform:translateY(-1px)}
 .proc-action-card b{font-size:13px}.proc-action-card small{font-size:10.5px;color:var(--sub);text-align:center;line-height:1.45}
 @media(max-width:560px){.proc-action-grid{grid-template-columns:1fr}}
-.tl-date{color:var(--sub);font-size:12.5px}
+.tl-date{display:inline-flex;align-items:center;min-height:28px;padding:2px 8px;border-radius:8px;background:rgba(106,111,214,.1);color:var(--primary);font:inherit;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tl-note{margin-top:6px;color:#4a4d5e;font-size:13px;line-height:1.7;background:rgba(255,255,255,0.3);border:1px solid var(--line);border-radius:12px;padding:10px 12px;white-space:pre-wrap;word-break:break-word}
 /* 上传 */
 .upzone{border:2px dashed rgba(120,123,140,.3);border-radius:18px;padding:30px;text-align:center;color:var(--sub);cursor:pointer;transition:.18s;background:rgba(255,255,255,0.18)}
@@ -2116,7 +2117,7 @@ function litProcess(c){
     html+='<div class="timeline">'+[...c.process].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map((p,index)=>{
       const files=processNodeFiles(c,p.id);
       return `<div class="tl-item"><div class="tl-dot ${p.done?'done':''}">${index+1}</div>
-      <div class="tl-head"><button type="button" class="tl-title-btn" onclick="openProcActions('${p.id}')" title="点击查看节点操作">${esc(p.title)}</button><span class="tl-date">${esc(p.date)}</span>
+      <div class="tl-head"><div class="tl-hl"><time class="tl-date" datetime="${esc(p.date)}">${esc(p.date)}</time><button type="button" class="tl-title-btn" onclick="openProcActions('${p.id}')" title="点击查看节点操作">${esc(p.title)}</button></div>
       <input type="file" class="hidden" data-process-file="${p.id}" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg" onchange="uploadProcessFiles(event,'${p.id}')">
       </div>
       ${p.note?`<div class="tl-note">${esc(p.note)}</div>`:''}
