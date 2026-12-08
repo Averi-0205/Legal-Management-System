@@ -1426,6 +1426,21 @@ let saveTimer = null;
 function uid(){return Date.now().toString(36) + Math.random().toString(36).slice(2,7)}
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function money(n){return (Number(n)||0).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function parseAmountInput(value){
+  const raw=String(value||'').trim();
+  if(!raw)return 0;
+  const compact=raw.replace(/,/g,'').replace(/\s+/g,'');
+  const match=compact.match(/-?\d+(?:\.\d+)?/);
+  if(!match)return 0;
+  let amount=Number(match[0]);
+  if(/亿/.test(compact))amount*=100000000;
+  else if(/万/.test(compact))amount*=10000;
+  return Number.isFinite(amount)?amount:0;
+}
+function caseAmountText(c){
+  const custom=String(c&&c.amountText||'').trim();
+  return custom||money(c&&c.amount);
+}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function isDateKey(v){return /^\d{4}-\d{2}-\d{2}$/.test(String(v||''))}
 function innerDateLabel(ds){
@@ -1617,7 +1632,7 @@ async function previewSharedFile(meta,title){
 }
 
 function seed(){
-  const mk=(name)=>({id:uid(),name,caseNo:'',court:'',role:'原告',oppo:'',amount:0,status:'诉前',filingDate:'',summary:'',
+  const mk=(name)=>({id:uid(),name,caseNo:'',court:'',role:'原告',oppo:'',judge:'',phone:'',amount:0,amountText:'',status:'诉前',filingDate:'',summary:'',
     caseBackground:'',litigationRequest:'',causeAvoidance:'',result:'',resultNote:'',
     process:[],costs:[],materials:[],otherMaterials:[],arrangements:[],execNotes:[],execPays:[]});
   const mkc=(name)=>({id:uid(),name,contractStart:'',contractEnd:'',rent:0,payMethod:'',deposit:0,performance:'',
@@ -1736,6 +1751,9 @@ function ensureShape(){
     if(c.caseBackground===undefined)c.caseBackground=c.summary||'';
     if(c.litigationRequest===undefined)c.litigationRequest='';
     if(c.causeAvoidance===undefined)c.causeAvoidance='';
+    if(c.judge===undefined)c.judge='';
+    if(c.phone===undefined)c.phone='';
+    if(c.amountText===undefined)c.amountText='';
     c.process.forEach(p=>{
       if(p&&!p.id)p.id=uid();
       if(!p||!Array.isArray(p.files))return;
@@ -2027,7 +2045,7 @@ function updateCaseNextHearing(caseId,value){
 }
 function renderLitList(){
   const kw=document.getElementById('litSearch').value.trim();
-  let list=DB.cases.filter(c=>!kw||c.name.includes(kw)||c.caseNo.includes(kw)||c.oppo.includes(kw));
+  let list=DB.cases.filter(c=>!kw||c.name.includes(kw)||c.caseNo.includes(kw)||c.oppo.includes(kw)||String(c.judge||'').includes(kw)||String(c.phone||'').includes(kw)||String(c.amountText||'').includes(kw));
   const stageColor={'诉前':'tag-gray','一审中':'tag-blue','二审中':'tag-orange','执行中':'tag-red','已结案':'tag-green'};
   let html='<table class="tbl"><colgroup><col style="width:16%"><col style="width:20%"><col style="width:19%"><col style="width:9%"><col style="width:14%"><col style="width:9%"><col style="width:13%"></colgroup>';
   html+='<thead><tr><th>案件名称</th><th>案号</th><th>受理法院</th><th>案件状态</th><th>下次开庭时间</th><th>诉讼角色</th><th class="num">诉讼标的</th></tr></thead><tbody>';
@@ -2035,7 +2053,7 @@ function renderLitList(){
   list.forEach(c=>{
     const hearing=nextHearingForCase(c);
     const caseNo=c.caseNo||'—',court=c.court||'—',role=c.role||'—';
-    html+=`<tr class="lit-case-row" onclick="openCase('${c.id}')"><td title="${esc(c.name)}"><span class="link lit-case-link">${esc(c.name)}</span></td><td title="${esc(caseNo)}">${esc(caseNo)}</td><td title="${esc(court)}">${esc(court)}</td><td><span class="tag ${stageColor[c.status]||'tag-gray'}">${esc(c.status)}</span></td><td class="${hearing==='待定'?'sub':''}" title="${esc(hearing)}">${esc(hearing)}</td><td title="${esc(role)}">${esc(role)}</td><td class="num" title="${money(c.amount)} 元">${money(c.amount)}</td></tr>`;
+    html+=`<tr class="lit-case-row" onclick="openCase('${c.id}')"><td title="${esc(c.name)}"><span class="link lit-case-link">${esc(c.name)}</span></td><td title="${esc(caseNo)}">${esc(caseNo)}</td><td title="${esc(court)}">${esc(court)}</td><td><span class="tag ${stageColor[c.status]||'tag-gray'}">${esc(c.status)}</span></td><td class="${hearing==='待定'?'sub':''}" title="${esc(hearing)}">${esc(hearing)}</td><td title="${esc(role)}">${esc(role)}</td><td class="num" title="${esc(caseAmountText(c))}">${esc(caseAmountText(c))}</td></tr>`;
   });
   document.getElementById('litListWrap').innerHTML=html+'</tbody></table>';
 }
@@ -2086,8 +2104,8 @@ function litDetail(c){
   <div class="panel-bd">
   <div class="info-grid">
   ${infoCell('案件名称',esc(c.name))}${infoCell('案号',esc(c.caseNo))}${infoCell('案由','合同纠纷')}${infoCell('受理法院',esc(c.court))}
-  ${infoCell('我方角色',esc(c.role))}${infoCell('对方当事人',esc(c.oppo))}${infoCell('承办法官','李法官')}${infoCell('联系电话','021-5882xxxx')}
-  ${infoCell('立案日期',esc(c.filingDate))}<div class="info-item"><div class="k">下次开庭时间</div><div class="v"><input class="hearing-inline-input" id="caseNextHearingInput" type="datetime-local" value="${nextHearingInputValue(c)}" onchange="updateCaseNextHearing('${c.id}',this.value)" aria-label="下次开庭时间"></div></div>${infoCell('案件状态',`<span class="tag tag-blue">${esc(c.status)}</span>`)}${infoCell('争议标的额（元）',`<span class="num">${money(c.amount)}</span>`)}
+  ${infoCell('我方角色',esc(c.role))}${infoCell('对方当事人',esc(c.oppo))}${infoCell('承办法官',esc(c.judge))}${infoCell('联系电话',esc(c.phone))}
+  ${infoCell('立案日期',esc(c.filingDate))}<div class="info-item"><div class="k">下次开庭时间</div><div class="v"><input class="hearing-inline-input" id="caseNextHearingInput" type="datetime-local" value="${nextHearingInputValue(c)}" onchange="updateCaseNextHearing('${c.id}',this.value)" aria-label="下次开庭时间"></div></div>${infoCell('案件状态',`<span class="tag tag-blue">${esc(c.status)}</span>`)}${infoCell('争议标的额',`<span class="num">${esc(caseAmountText(c))}</span>`)}
   </div></div></div>`;
 }
 function processNodeFiles(c,nodeId){return(c.otherMaterials||[]).filter(f=>f.processNodeId===nodeId)}
@@ -2422,20 +2440,23 @@ function openArrModal(id){
 }
 function delArr(id){if(!confirm('确定删除该安排？'))return;curCase.arrangements=curCase.arrangements.filter(a=>a.id!==id);save();renderLitDetail();toast('已删除')}
 function openCaseModal(id){
-  const c=id?DB.cases.find(x=>x.id===id):{name:'',caseNo:'',court:'',role:'原告',oppo:'',amount:'',status:'一审中',filingDate:today(),summary:'',caseBackground:'',litigationRequest:''};
+  const c=id?DB.cases.find(x=>x.id===id):{name:'',caseNo:'',court:'',role:'原告',oppo:'',judge:'',phone:'',amount:'',amountText:'',status:'一审中',filingDate:today(),summary:'',caseBackground:'',litigationRequest:''};
   openModal(id?'编辑案件':'新增案件',`<div class="frm-row">
    <div class="field full"><label>案件名称 *</label><input id="cs-name" value="${esc(c.name)}"></div>
    <div class="field"><label>案号</label><input id="cs-no" value="${esc(c.caseNo)}"></div>
    <div class="field"><label>受理法院</label><input id="cs-court" value="${esc(c.court)}"></div>
    <div class="field"><label>我方角色</label><select id="cs-role">${['原告','被告','申请人','被申请人','申请执行人','被申请执行人','第三人'].map(r=>`<option ${c.role===r?'selected':''}>${r}</option>`).join('')}</select></div>
    <div class="field"><label>对方当事人</label><input id="cs-oppo" value="${esc(c.oppo)}"></div>
+   <div class="field"><label>承办法官</label><input id="cs-judge" value="${esc(c.judge||'')}" placeholder="可填写姓名、团队或职务"></div>
+   <div class="field"><label>联系电话</label><input id="cs-phone" type="text" value="${esc(c.phone||'')}" placeholder="可填写电话、分机或其他联系方式"></div>
    <div class="field"><label>案件状态</label><select id="cs-status">${['诉前','一审中','二审中','执行中','已结案'].map(s=>`<option ${c.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
-   <div class="field"><label>争议标的额（元）</label><input id="cs-amount" type="number" step="0.01" class="num" style="text-align:right" value="${c.amount}"></div>
+   <div class="field"><label>争议标的额</label><input id="cs-amount" type="text" class="num" style="text-align:right" value="${esc(c.amountText||(c.amount?money(c.amount):''))}" placeholder="如：21,000,000 港元 / 100万 / 待评估"></div>
    <div class="field"><label>立案日期</label><input id="cs-date" type="date" value="${c.filingDate}"></div>
    <div class="field full"><label>案件背景</label><textarea id="cs-background">${esc(c.caseBackground||c.summary||'')}</textarea></div>
    <div class="field full"><label>诉讼请求</label><textarea id="cs-claim">${esc(c.litigationRequest||'')}</textarea></div></div>`,()=>{
     const name=val('cs-name'); if(!name)return setErr('cs-name','请填写案件名称');
-    const obj={name,caseNo:val('cs-no'),court:val('cs-court'),role:val('cs-role'),oppo:val('cs-oppo'),status:val('cs-status'),amount:parseFloat(val('cs-amount'))||0,filingDate:val('cs-date'),summary:val('cs-background'),caseBackground:val('cs-background'),litigationRequest:val('cs-claim')};
+    const amountText=val('cs-amount');
+    const obj={name,caseNo:val('cs-no'),court:val('cs-court'),role:val('cs-role'),oppo:val('cs-oppo'),judge:val('cs-judge'),phone:val('cs-phone'),status:val('cs-status'),amount:parseAmountInput(amountText),amountText,filingDate:val('cs-date'),summary:val('cs-background'),caseBackground:val('cs-background'),litigationRequest:val('cs-claim')};
     if(id){Object.assign(DB.cases.find(x=>x.id===id),obj)}
     else DB.cases.push({id:uid(),...obj,process:[],costs:[],materials:[],otherMaterials:[],arrangements:[],execNotes:[],execPays:[],causeAvoidance:'',result:'',resultNote:''});
     save();
@@ -2556,7 +2577,7 @@ function migrateToLit(){
    <div class="field"><label>对方当事人</label><input id="mg-oppo" placeholder="选填"></div>
    <div class="field"><label>受理法院</label><input id="mg-court" placeholder="选填"></div></div>`,()=>{
     const name=val('mg-name');if(!name)return setErr('mg-name','请填写案件名称');
-    DB.cases.push({id:uid(),name,caseNo:'',court:val('mg-court'),role:val('mg-role'),oppo:val('mg-oppo'),status:val('mg-status'),amount:0,filingDate:today(),summary:lines.join('\n'),caseBackground:lines.join('\n'),litigationRequest:'',process:[],costs:[],materials:[],otherMaterials:[],arrangements:[],execNotes:[],execPays:[],causeAvoidance:'',result:'',resultNote:''});
+    DB.cases.push({id:uid(),name,caseNo:'',court:val('mg-court'),role:val('mg-role'),oppo:val('mg-oppo'),judge:'',phone:'',status:val('mg-status'),amount:0,amountText:'',filingDate:today(),summary:lines.join('\n'),caseBackground:lines.join('\n'),litigationRequest:'',process:[],costs:[],materials:[],otherMaterials:[],arrangements:[],execNotes:[],execPays:[],causeAvoidance:'',result:'',resultNote:''});
     DB.clients=DB.clients.filter(x=>x.id!==c.id);
     curClient=null;
     save();go('lit');toast('已迁移到诉讼管理');return true;
