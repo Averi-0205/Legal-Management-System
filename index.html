@@ -640,11 +640,19 @@ table.tbl tbody tr:last-child td:last-child{border-bottom-right-radius:15px}
 #weeklyWrap table.tbl{min-width:820px}
 #taskWrap table.tbl,#litListWrap table.tbl,#approvalWrap table.tbl,#docsWrap table.tbl{min-width:760px}
 #litListWrap{overflow-x:auto;overscroll-behavior-x:contain}
-#litListWrap table.tbl{min-width:1180px;table-layout:fixed}
+#litListWrap table.tbl{min-width:980px;table-layout:fixed}
 #litListWrap table.tbl th,#litListWrap table.tbl td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #litListWrap .lit-case-link{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #litListWrap .lit-case-row{cursor:pointer}
 @media(hover:hover){#litListWrap .lit-case-row:hover td{background:rgba(235,237,252,.82)}}
+.lit-type-switch{display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.18);flex-wrap:wrap}
+.lit-type-btn{border:1px solid rgba(255,255,255,.78);background:rgba(255,255,255,.36);border-radius:999px;padding:7px 15px;color:var(--sub);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;transition:.16s}
+.lit-type-btn b{margin-left:5px;font-variant-numeric:tabular-nums}.lit-type-btn:hover{background:rgba(255,255,255,.68);color:var(--primary)}
+.lit-type-btn.on{background:linear-gradient(135deg,#858ae3,#6469ce);border-color:rgba(255,255,255,.32);color:#fff;box-shadow:0 7px 18px rgba(100,105,206,.2)}
+.case-mode-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.case-mode-option{position:relative;cursor:pointer}.case-mode-option input{position:absolute;opacity:0;pointer-events:none}
+.case-mode-option span{display:flex;align-items:center;justify-content:center;min-height:42px;border:1px solid var(--glass-line);border-radius:13px;background:rgba(255,255,255,.38);font-size:13.5px;font-weight:700;transition:.16s}
+.case-mode-option input:checked+span{background:linear-gradient(135deg,rgba(124,128,224,.95),rgba(100,105,206,.95));border-color:rgba(255,255,255,.4);color:#fff;box-shadow:0 7px 16px rgba(100,105,206,.18)}
 .case-module-panel{margin-bottom:16px}
 .case-module-content{font-size:13.5px;line-height:1.85;color:var(--text);white-space:pre-wrap;word-break:break-word;min-height:64px;padding:14px 16px;border:1px solid rgba(255,255,255,.74);border-radius:15px;background:rgba(255,255,255,.36)}
 .case-folder-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -1020,7 +1028,7 @@ body.app-active #appWindowChrome{display:flex;position:fixed;left:31px;right:31p
     <span class="link" onclick="backPrev()" aria-label="返回">←</span>
     <span class="crumb">诉讼管理</span><span class="sub" id="lit-crumb2"></span>
     <span class="spacer"></span>
-    <button class="btn btn-sm" id="litAddBtn" onclick="openCaseModal()">＋ 新增案件</button>
+    <button class="btn btn-sm" id="litAddBtn" onclick="openCaseModal(null,litDisputeMode)">＋ 新增诉讼案件</button>
   </div>
   <div class="page" id="lit-list-page">
     <div class="page-head"><h2>案件总览</h2><input class="search" id="litSearch" placeholder="搜索案件名称 / 案号 / 当事人" oninput="renderLitList()"><span class="spacer"></span><button class="btn btn-sm" onclick="openCaseCalModal()">案件日历</button><button class="btn btn-sm" onclick="openDeadlineCalc()">期限计算器</button><button class="btn btn-sm" onclick="openCaseStats()">复盘统计</button></div>
@@ -1633,7 +1641,7 @@ async function previewSharedFile(meta,title){
 }
 
 function seed(){
-  const mk=(name)=>({id:uid(),name,caseNo:'',court:'',role:'原告',oppo:'',judge:'',phone:'',amount:0,amountText:'',status:'诉前',filingDate:'',summary:'',
+  const mk=(name)=>({id:uid(),name,disputeMode:'诉讼',caseNo:'',court:'',arbitrationBody:'',arbitrationSeat:'',judicialCourt:'',role:'原告',agent:'',oppo:'',judge:'',phone:'',amount:0,amountText:'',status:'诉前',filingDate:'',summary:'',
     caseBackground:'',litigationRequest:'',causeAvoidance:'',result:'',resultNote:'',
     process:[],costs:[],materials:[],otherMaterials:[],arrangements:[],execNotes:[],execPays:[]});
   const mkc=(name)=>({id:uid(),name,contractStart:'',contractEnd:'',rent:0,payMethod:'',deposit:0,performance:'',
@@ -1755,6 +1763,11 @@ function ensureShape(){
     if(c.judge===undefined)c.judge='';
     if(c.phone===undefined)c.phone='';
     if(c.amountText===undefined)c.amountText='';
+    if(c.agent===undefined)c.agent='';
+    if(c.arbitrationBody===undefined)c.arbitrationBody='';
+    if(c.arbitrationSeat===undefined)c.arbitrationSeat='';
+    if(c.judicialCourt===undefined)c.judicialCourt='';
+    if(!['诉讼','仲裁'].includes(c.disputeMode))c.disputeMode=(c.arbitrationBody||String(c.status||'').includes('仲裁')||String(c.status||'').includes('受理')||String(c.status||'').includes('组庭'))?'仲裁':'诉讼';
     c.process.forEach(p=>{
       if(p&&!p.id)p.id=uid();
       if(!p||!Array.isArray(p.files))return;
@@ -1964,7 +1977,7 @@ function dashSearch(q){
   if(!q){box.classList.add('hidden');box.innerHTML='';return}
   const ql=q.toLowerCase();const hit=s=>String(s||'').toLowerCase().includes(ql);
   const todayS=tdToday();const res=[];
-  (DB.cases||[]).forEach(c=>{if(hit(c.name)||hit(c.caseNo)||hit(c.oppo)||hit(c.court))res.push({t:'案件',tag:'tag-blue',txt:c.name,go:"go('lit');openCase('"+c.id+"')"})});
+  (DB.cases||[]).forEach(c=>{if(hit(c.name)||hit(c.caseNo)||hit(c.oppo)||hit(c.court)||hit(c.arbitrationBody)||hit(c.agent))res.push({t:caseDisputeMode(c),tag:caseDisputeMode(c)==='仲裁'?'tag-orange':'tag-blue',txt:c.name,go:"go('lit');openCase('"+c.id+"')"})});
   (DB.clients||[]).forEach(c=>{if(hit(c.name))res.push({t:'客户',tag:'tag-orange',txt:c.name,go:"go('biz');enterPrelit();openClient('"+c.id+"')"})});
   visibleTodos().forEach(t=>{if(hit(t.title))res.push({t:'待办',tag:'tag-green',txt:t.title,go:"go('todo');tdSelect('"+(t.date||todayS)+"')"})});
   visibleOutMemos().forEach(m=>{
@@ -2006,7 +2019,17 @@ function setErr(id,msg){const e=document.getElementById(id);e.style.borderColor=
 
 /* ==================== 诉讼管理 ==================== */
 const LIT_TABS=[['overview','案件总览'],['process','案件进程'],['cost','案件费用'],['arrange','相关安排'],['review','复盘']];
-let curCase=null,litTab='overview',litFolderMode='';
+const LITIGATION_ROLES=['原告','被告','申请人','被申请人','申请执行人','被申请执行人','第三人'];
+const ARBITRATION_ROLES=['申请人','被申请人','反请求申请人','反请求被申请人'];
+const LITIGATION_STATUSES=['诉前','一审中','二审中','执行中','已结案'];
+const ARBITRATION_STATUSES=['仲裁申请','已受理','组庭中','开庭中','已裁决','撤销/执行','已结案'];
+const CASE_STAGE_COLORS={'诉前':'tag-gray','一审中':'tag-blue','二审中':'tag-orange','执行中':'tag-red','已结案':'tag-green','仲裁申请':'tag-gray','已受理':'tag-blue','组庭中':'tag-orange','开庭中':'tag-red','已裁决':'tag-green','撤销/执行':'tag-orange'};
+let curCase=null,litTab='overview',litFolderMode='',litDisputeMode='诉讼',caseFormMode='诉讼',caseFormModeCache={};
+function caseDisputeMode(c){return c&&c.disputeMode==='仲裁'?'仲裁':'诉讼'}
+function caseStageClass(c){return CASE_STAGE_COLORS[c&&c.status]||'tag-gray'}
+function caseModeRoles(mode){return mode==='仲裁'?ARBITRATION_ROLES:LITIGATION_ROLES}
+function caseModeStatuses(mode){return mode==='仲裁'?ARBITRATION_STATUSES:LITIGATION_STATUSES}
+function caseOtherMaterialsLabel(c){return caseDisputeMode(c)==='仲裁'?'其他仲裁材料':'其他诉讼材料'}
 
 function nextHearingArrangementForCase(c){
   const todayKey=tdToday();
@@ -2044,19 +2067,30 @@ function updateCaseNextHearing(caseId,value){
   else(c.arrangements=c.arrangements||[]).push({id:uid(),date,time,type:'开庭',title:'下次开庭',location:'',note:'',done:false});
   save();renderLitDetail();toast('下次开庭时间已更新');
 }
+function setLitDisputeMode(mode){
+  litDisputeMode=mode==='仲裁'?'仲裁':'诉讼';
+  renderLitList();
+}
 function renderLitList(){
   const kw=document.getElementById('litSearch').value.trim();
-  let list=DB.cases.filter(c=>!kw||c.name.includes(kw)||c.caseNo.includes(kw)||c.oppo.includes(kw)||String(c.judge||'').includes(kw)||String(c.phone||'').includes(kw)||String(c.amountText||'').includes(kw));
-  const stageColor={'诉前':'tag-gray','一审中':'tag-blue','二审中':'tag-orange','执行中':'tag-red','已结案':'tag-green'};
-  let html='<table class="tbl"><colgroup><col style="width:16%"><col style="width:20%"><col style="width:19%"><col style="width:9%"><col style="width:14%"><col style="width:9%"><col style="width:13%"></colgroup>';
-  html+='<thead><tr><th>案件名称</th><th>案号</th><th>受理法院</th><th>案件状态</th><th>下次开庭时间</th><th>诉讼角色</th><th class="num">诉讼标的</th></tr></thead><tbody>';
-  if(!list.length)html+='<tr><td colspan="7"><div class="empty">暂无案件，点击右上角「新增案件」创建</div></td></tr>';
+  const all=DB.cases||[];
+  const counts={诉讼:all.filter(c=>caseDisputeMode(c)==='诉讼').length,仲裁:all.filter(c=>caseDisputeMode(c)==='仲裁').length};
+  const mode=litDisputeMode==='仲裁'?'仲裁':'诉讼',isArb=mode==='仲裁';
+  const list=all.filter(c=>caseDisputeMode(c)===mode&&(!kw||[c.name,c.caseNo,c.oppo,c.court,c.arbitrationBody,c.arbitrationSeat,c.judicialCourt,c.agent,c.judge,c.phone,c.amountText].join(' ').includes(kw)));
+  const headers=isArb
+    ?['案件名称','仲裁案号','仲裁委员会','仲裁阶段','下次开庭时间','仲裁角色','代理人','争议标的']
+    :['案件名称','案号','受理法院','案件状态','下次开庭时间','诉讼角色','代理人','诉讼标的'];
+  let html=`<div class="lit-type-switch"><button type="button" class="lit-type-btn ${!isArb?'on':''}" onclick="setLitDisputeMode('诉讼')">诉讼案件 <b>${counts.诉讼}</b></button><button type="button" class="lit-type-btn ${isArb?'on':''}" onclick="setLitDisputeMode('仲裁')">仲裁案件 <b>${counts.仲裁}</b></button></div>`;
+  html+='<table class="tbl"><colgroup><col style="width:14%"><col style="width:13%"><col style="width:17%"><col style="width:10%"><col style="width:14%"><col style="width:9%"><col style="width:9%"><col style="width:14%"></colgroup>';
+  html+='<thead><tr>'+headers.map((h,i)=>`<th${i===headers.length-1?' class="num"':''}>${h}</th>`).join('')+'</tr></thead><tbody>';
+  if(!list.length)html+=`<tr><td colspan="8"><div class="empty">暂无${isArb?'仲裁':'诉讼'}案件，点击右上角「新增${isArb?'仲裁':'诉讼'}案件」创建</div></td></tr>`;
   list.forEach(c=>{
     const hearing=nextHearingForCase(c);
-    const caseNo=c.caseNo||'—',court=c.court||'—',role=c.role||'—';
-    html+=`<tr class="lit-case-row" onclick="openCase('${c.id}')"><td title="${esc(c.name)}"><span class="link lit-case-link">${esc(c.name)}</span></td><td title="${esc(caseNo)}">${esc(caseNo)}</td><td title="${esc(court)}">${esc(court)}</td><td><span class="tag ${stageColor[c.status]||'tag-gray'}">${esc(c.status)}</span></td><td class="${hearing==='待定'?'sub':''}" title="${esc(hearing)}">${esc(hearing)}</td><td title="${esc(role)}">${esc(role)}</td><td class="num" title="${esc(caseAmountText(c))}">${esc(caseAmountText(c))}</td></tr>`;
+    const caseNo=c.caseNo||'—',institution=isArb?(c.arbitrationBody||'—'):(c.court||'—'),role=c.role||'—',agent=c.agent||'—';
+    html+=`<tr class="lit-case-row" onclick="openCase('${c.id}')"><td title="${esc(c.name)}"><span class="link lit-case-link">${esc(c.name)}</span></td><td title="${esc(caseNo)}">${esc(caseNo)}</td><td title="${esc(institution)}">${esc(institution)}</td><td><span class="tag ${caseStageClass(c)}">${esc(c.status)}</span></td><td class="${hearing==='待定'?'sub':''}" title="${esc(hearing)}">${esc(hearing)}</td><td title="${esc(role)}">${esc(role)}</td><td title="${esc(agent)}">${esc(agent)}</td><td class="num" title="${esc(caseAmountText(c))}">${esc(caseAmountText(c))}</td></tr>`;
   });
   document.getElementById('litListWrap').innerHTML=html+'</tbody></table>';
+  const addBtn=document.getElementById('litAddBtn');if(addBtn)addBtn.textContent='＋ 新增'+mode+'案件';
 }
 function showLitList(){
   litFolderMode='';
@@ -2077,7 +2111,7 @@ function openCase(id){
 function renderLitDetail(){
   const c=curCase;
   document.getElementById('litDetailName').textContent=c.name;
-  document.getElementById('litDetailTag').innerHTML=`<span class="tag tag-blue">${esc(c.status)}</span>`;
+  document.getElementById('litDetailTag').innerHTML=`<span class="tag ${caseStageClass(c)}">${esc(c.status)}</span>`;
   const tabs=document.getElementById('litTabs');
   tabs.classList.toggle('hidden',!!litFolderMode);
   tabs.innerHTML=litFolderMode?'':LIT_TABS.map(t=>`<div class="tab ${litTab===t[0]?'on':''}" onclick="litFolderMode='';litTab='${t[0]}';renderLitDetail()">${t[1]}</div>`).join('');
@@ -2092,21 +2126,24 @@ function renderLitDetail(){
 function infoCell(k,v,cls){return `<div class="info-item"><div class="k">${k}</div><div class="v ${cls||''}">${v===''||v==null?'—':v}</div></div>`}
 function litOverview(c){
   const otherFiles=c.otherMaterials||[];
+  const isArb=caseDisputeMode(c)==='仲裁',otherLabel=caseOtherMaterialsLabel(c);
   return `${litDetail(c)}
   <section class="panel case-module-panel"><div class="panel-hd"><h3>案件背景</h3><span class="spacer"></span><button class="btn btn-sm" onclick="openCaseTextModal('background')">✎ 编辑</button></div><div class="panel-bd"><div class="case-module-content">${esc(c.caseBackground||c.summary)||'—'}</div></div></section>
-  <section class="panel case-module-panel"><div class="panel-hd"><h3>诉讼请求</h3><span class="spacer"></span><button class="btn btn-sm" onclick="openCaseTextModal('claim')">✎ 编辑</button></div><div class="panel-bd"><div class="case-module-content">${esc(c.litigationRequest)||'—'}</div></div></section>
+  <section class="panel case-module-panel"><div class="panel-hd"><h3>${isArb?'仲裁请求':'诉讼请求'}</h3><span class="spacer"></span><button class="btn btn-sm" onclick="openCaseTextModal('claim')">✎ 编辑</button></div><div class="panel-bd"><div class="case-module-content">${esc(c.litigationRequest)||'—'}</div></div></section>
   <section class="panel case-module-panel"><div class="panel-hd"><h3>案件文件库</h3><span class="sub">选择文件夹进入独立文件库</span></div><div class="panel-bd"><div class="case-folder-grid">
     <div class="case-folder-card" role="button" tabindex="0" onclick="openCaseFolder('evidence')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCaseFolder('evidence')}"><div class="case-folder-icon">📁</div><div class="main"><h4>证据材料</h4><p>证据目录、证据原件、质证材料</p></div><span class="tag tag-blue">${(c.materials||[]).length} 个文件</span></div>
-    <div class="case-folder-card" role="button" tabindex="0" onclick="openCaseFolder('other')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCaseFolder('other')}"><div class="case-folder-icon">🗂️</div><div class="main"><h4>其他诉讼材料</h4><p>诉讼文书、程序材料和进程节点附件</p></div><span class="tag tag-orange">${otherFiles.length} 个文件</span></div>
+    <div class="case-folder-card" role="button" tabindex="0" onclick="openCaseFolder('other')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCaseFolder('other')}"><div class="case-folder-icon">🗂️</div><div class="main"><h4>${otherLabel}</h4><p>${isArb?'仲裁文书、程序材料和进程节点附件':'诉讼文书、程序材料和进程节点附件'}</p></div><span class="tag tag-orange">${otherFiles.length} 个文件</span></div>
   </div></div></section>`;
 }
 function litDetail(c){
+  const isArb=caseDisputeMode(c)==='仲裁';
   return `<div class="panel case-module-panel"><div class="panel-hd"><h3>案件信息</h3><span class="spacer"></span><button class="btn btn-sm" onclick="openCaseModal('${c.id}')">✎ 编辑</button></div>
   <div class="panel-bd">
   <div class="info-grid">
-  ${infoCell('案件名称',esc(c.name))}${infoCell('案号',esc(c.caseNo))}${infoCell('案由','合同纠纷')}${infoCell('受理法院',esc(c.court))}
-  ${infoCell('我方角色',esc(c.role))}${infoCell('对方当事人',esc(c.oppo))}${infoCell('承办法官',esc(c.judge))}${infoCell('联系电话',esc(c.phone))}
-  ${infoCell('立案日期',esc(c.filingDate))}<div class="info-item"><div class="k">下次开庭时间</div><div class="v"><input class="hearing-inline-input" id="caseNextHearingInput" type="datetime-local" value="${nextHearingInputValue(c)}" onchange="updateCaseNextHearing('${c.id}',this.value)" aria-label="下次开庭时间"></div></div>${infoCell('案件状态',`<span class="tag tag-blue">${esc(c.status)}</span>`)}${infoCell('争议标的额',`<span class="num">${esc(caseAmountText(c))}</span>`)}
+  ${infoCell('争议解决方式',`<span class="tag ${isArb?'tag-orange':'tag-blue'}">${isArb?'仲裁':'诉讼'}</span>`)}${infoCell('案件名称',esc(c.name))}${infoCell(isArb?'仲裁案号':'案号',esc(c.caseNo))}${infoCell('案由','合同纠纷')}
+  ${infoCell(isArb?'仲裁委员会':'受理法院',esc(isArb?c.arbitrationBody:c.court))}${infoCell(isArb?'仲裁角色':'诉讼角色',esc(c.role))}${infoCell('对方当事人',esc(c.oppo))}${infoCell(isArb?'仲裁员 / 办案秘书':'承办法官',esc(c.judge))}
+  ${infoCell('联系电话',esc(c.phone))}${infoCell('代理人',esc(c.agent))}${infoCell(isArb?'受理日期':'立案日期',esc(c.filingDate))}<div class="info-item"><div class="k">下次开庭时间</div><div class="v"><input class="hearing-inline-input" id="caseNextHearingInput" type="datetime-local" value="${nextHearingInputValue(c)}" onchange="updateCaseNextHearing('${c.id}',this.value)" aria-label="下次开庭时间"></div></div>
+  ${infoCell(isArb?'仲裁阶段':'案件状态',`<span class="tag ${caseStageClass(c)}">${esc(c.status)}</span>`)}${infoCell(isArb?'争议标的额':'诉讼标的额',`<span class="num">${esc(caseAmountText(c))}</span>`)}${isArb?infoCell('仲裁地',esc(c.arbitrationSeat)):''}${isArb?infoCell('司法审查/执行法院',esc(c.judicialCourt)):''}
   </div></div></div>`;
 }
 function processNodeFiles(c,nodeId){return(c.otherMaterials||[]).filter(f=>f.processNodeId===nodeId)}
@@ -2165,7 +2202,7 @@ async function uploadProcessFiles(event,nodeId){
     }catch(err){errors.push(file.name+'：'+storageErrorMessage(err))}
   }
   save();renderLitDetail();
-  if(errors.length)toast('部分文件上传失败：'+errors.slice(0,2).join('；'));else toast('进程文件已上传到其他诉讼材料');
+  if(errors.length)toast('部分文件上传失败：'+errors.slice(0,2).join('；'));else toast('进程文件已上传到'+caseOtherMaterialsLabel(curCase));
 }
 function openProcDeleteMenu(nodeId){
   const node=curCase.process.find(p=>p.id===nodeId);if(!node)return;
@@ -2366,7 +2403,8 @@ function closeCaseFolder(){litFolderMode='';litTab='overview';renderLitDetail()}
 function litFileLibrary(c,type){
   const meta=CASE_FILE_KINDS[type]||CASE_FILE_KINDS.other;
   const files=caseFolderFiles(c,type);
-  let html=`<section class="panel case-module-panel"><div class="panel-hd"><h3>${meta.title}</h3><span class="sub">${files.length} 个文件</span><span class="spacer"></span><button class="btn btn-sm" onclick="closeCaseFolder()">返回案件总览</button><button class="btn btn-sm btn-primary" onclick="document.getElementById('caseFolderFileInput').click()">＋ 上传文件</button><input type="file" id="caseFolderFileInput" class="hidden" multiple onchange="handleCaseFolderFiles(event,'${type}')"></div><div class="panel-bd" style="padding:0"><table class="tbl"><colgroup><col style="width:7%"><col style="width:33%"><col style="width:17%"><col style="width:12%"><col style="width:10%"><col style="width:21%"></colgroup><thead><tr><th></th><th>文件名</th><th>来源</th><th>存储位置</th><th>大小</th><th>操作</th></tr></thead><tbody>`;
+  const title=type==='other'?caseOtherMaterialsLabel(c):meta.title;
+  let html=`<section class="panel case-module-panel"><div class="panel-hd"><h3>${title}</h3><span class="sub">${files.length} 个文件</span><span class="spacer"></span><button class="btn btn-sm" onclick="closeCaseFolder()">返回案件总览</button><button class="btn btn-sm btn-primary" onclick="document.getElementById('caseFolderFileInput').click()">＋ 上传文件</button><input type="file" id="caseFolderFileInput" class="hidden" multiple onchange="handleCaseFolderFiles(event,'${type}')"></div><div class="panel-bd" style="padding:0"><table class="tbl"><colgroup><col style="width:7%"><col style="width:33%"><col style="width:17%"><col style="width:12%"><col style="width:10%"><col style="width:21%"></colgroup><thead><tr><th></th><th>文件名</th><th>来源</th><th>存储位置</th><th>大小</th><th>操作</th></tr></thead><tbody>`;
   if(!files.length)html+='<tr><td colspan="6"><div class="empty">该文件库暂无文件</div></td></tr>';
   files.slice().sort((a,b)=>String(b.time||'').localeCompare(String(a.time||''))).forEach(f=>{
     html+=`<tr><td class="center">${fmtIcon(f.name)}</td><td title="${esc(f.name)}">${esc(f.name)}</td><td>${esc(f.source==='process'?('进程：'+(f.sourceNodeTitle||'')):'手动上传')}</td><td>${fileStateTag(f)}</td><td>${esc(f.size||'')}</td><td style="white-space:nowrap">${isCloudFile(f)?'':`<button class="btn btn-sm btn-primary" onclick="uploadToCloud('case','${f.id}')">${f.data?'迁移云端':'传云端'}</button> `}<button class="btn btn-sm" onclick="previewFile('case','${f.id}')">预览</button><button class="btn btn-sm" onclick="downloadFile('case','${f.id}')">下载</button><button class="btn btn-sm btn-danger" onclick="deleteCaseLibraryFile('${type}','${f.id}')">删除</button></td></tr>`;
@@ -2406,7 +2444,8 @@ async function deleteCaseLibraryFile(type,id){
 function openCaseTextModal(kind){
   const isBackground=kind==='background';
   const value=isBackground?(curCase.caseBackground||curCase.summary||''):(curCase.litigationRequest||'');
-  openModal(isBackground?'编辑案件背景':'编辑诉讼请求',`<div class="field"><label>${isBackground?'案件背景':'诉讼请求'}</label><textarea id="case-text-value" style="min-height:190px">${esc(value)}</textarea></div>`,()=>{
+  const claimLabel=caseDisputeMode(curCase)==='仲裁'?'仲裁请求':'诉讼请求';
+  openModal(isBackground?'编辑案件背景':'编辑'+claimLabel,`<div class="field"><label>${isBackground?'案件背景':claimLabel}</label><textarea id="case-text-value" style="min-height:190px">${esc(value)}</textarea></div>`,()=>{
     const text=val('case-text-value');
     if(isBackground){curCase.caseBackground=text;curCase.summary=text}
     else curCase.litigationRequest=text;
@@ -2440,30 +2479,75 @@ function openArrModal(id){
   });
 }
 function delArr(id){if(!confirm('确定删除该安排？'))return;curCase.arrangements=curCase.arrangements.filter(a=>a.id!==id);save();renderLitDetail();toast('已删除')}
-function openCaseModal(id){
-  const c=id?DB.cases.find(x=>x.id===id):{name:'',caseNo:'',court:'',role:'原告',oppo:'',judge:'',phone:'',amount:'',amountText:'',status:'一审中',filingDate:today(),summary:'',caseBackground:'',litigationRequest:''};
-  openModal(id?'编辑案件':'新增案件',`<div class="frm-row">
+function syncCaseModeFields(mode){
+  const next=mode==='仲裁'?'仲裁':'诉讼';
+  if(caseFormMode&&caseFormMode!==next){
+    const roleEl=document.getElementById('cs-role'),statusEl=document.getElementById('cs-status');
+    if(roleEl&&statusEl)caseFormModeCache[caseFormMode]={role:roleEl.value,status:statusEl.value};
+  }
+  caseFormMode=next;
+  const isArb=next==='仲裁';
+  ['cs-court-wrap'].forEach(id=>document.getElementById(id)?.classList.toggle('hidden',isArb));
+  ['cs-arb-body-wrap','cs-arb-seat-wrap','cs-judicial-court-wrap'].forEach(id=>document.getElementById(id)?.classList.toggle('hidden',!isArb));
+  const setText=(id,text)=>{const el=document.getElementById(id);if(el)el.textContent=text};
+  setText('cs-no-label',isArb?'仲裁案号':'案号');
+  setText('cs-judge-label',isArb?'仲裁员 / 办案秘书':'承办法官');
+  setText('cs-date-label',isArb?'受理日期':'立案日期');
+  setText('cs-status-label',isArb?'仲裁阶段':'案件状态');
+  setText('cs-claim-label',isArb?'仲裁请求':'诉讼请求');
+  const roleSel=document.getElementById('cs-role'),statusSel=document.getElementById('cs-status');
+  if(roleSel){
+    const saved=caseFormModeCache[next]?.role||(isArb?'申请人':'原告');
+    roleSel.innerHTML=caseModeRoles(next).map(r=>`<option value="${r}">${r}</option>`).join('');
+    roleSel.value=caseModeRoles(next).includes(saved)?saved:caseModeRoles(next)[0];
+  }
+  if(statusSel){
+    const saved=caseFormModeCache[next]?.status||(isArb?'仲裁申请':'诉前');
+    statusSel.innerHTML=caseModeStatuses(next).map(s=>`<option value="${s}">${s}</option>`).join('');
+    statusSel.value=caseModeStatuses(next).includes(saved)?saved:caseModeStatuses(next)[0];
+  }
+}
+function openCaseModal(id,initialMode){
+  const c=id?DB.cases.find(x=>x.id===id):{name:'',disputeMode:initialMode||litDisputeMode,caseNo:'',court:'',arbitrationBody:'',arbitrationSeat:'',judicialCourt:'',role:'',agent:'',oppo:'',judge:'',phone:'',amount:'',amountText:'',status:'',filingDate:today(),summary:'',caseBackground:'',litigationRequest:''};
+  const mode=caseDisputeMode(c);
+  caseFormMode=mode;
+  caseFormModeCache={
+    诉讼:{role:mode==='诉讼'&&c.role?c.role:'原告',status:mode==='诉讼'&&c.status?c.status:'诉前'},
+    仲裁:{role:mode==='仲裁'&&c.role?c.role:'申请人',status:mode==='仲裁'&&c.status?c.status:'仲裁申请'}
+  };
+  const isArb=mode==='仲裁';
+  openModal(id?'编辑案件':'新增'+mode+'案件',`<div class="frm-row">
+   <div class="field full"><label>争议解决方式 *</label><div class="case-mode-options"><label class="case-mode-option"><input type="radio" name="cs-dispute-mode" value="诉讼" ${!isArb?'checked':''} onchange="syncCaseModeFields('诉讼')"><span>诉讼</span></label><label class="case-mode-option"><input type="radio" name="cs-dispute-mode" value="仲裁" ${isArb?'checked':''} onchange="syncCaseModeFields('仲裁')"><span>仲裁</span></label></div></div>
    <div class="field full"><label>案件名称 *</label><input id="cs-name" value="${esc(c.name)}"></div>
-   <div class="field"><label>案号</label><input id="cs-no" value="${esc(c.caseNo)}"></div>
-   <div class="field"><label>受理法院</label><input id="cs-court" value="${esc(c.court)}"></div>
-   <div class="field"><label>我方角色</label><select id="cs-role">${['原告','被告','申请人','被申请人','申请执行人','被申请执行人','第三人'].map(r=>`<option ${c.role===r?'selected':''}>${r}</option>`).join('')}</select></div>
+   <div class="field"><label id="cs-no-label">案号</label><input id="cs-no" value="${esc(c.caseNo)}"></div>
+   <div class="field" id="cs-court-wrap"><label>受理法院</label><input id="cs-court" value="${esc(c.court)}"></div>
+   <div class="field hidden" id="cs-arb-body-wrap"><label>仲裁委员会 *</label><input id="cs-arb-body" value="${esc(c.arbitrationBody)}" placeholder="如：上海国际仲裁中心"></div>
+   <div class="field hidden" id="cs-arb-seat-wrap"><label>仲裁地</label><input id="cs-arb-seat" value="${esc(c.arbitrationSeat)}" placeholder="如：上海"></div>
+   <div class="field"><label>我方角色</label><select id="cs-role"></select></div>
    <div class="field"><label>对方当事人</label><input id="cs-oppo" value="${esc(c.oppo)}"></div>
-   <div class="field"><label>承办法官</label><input id="cs-judge" value="${esc(c.judge||'')}" placeholder="可填写姓名、团队或职务"></div>
+   <div class="field"><label id="cs-judge-label">承办法官</label><input id="cs-judge" value="${esc(c.judge||'')}" placeholder="可填写姓名、团队或职务"></div>
    <div class="field"><label>联系电话</label><input id="cs-phone" type="text" value="${esc(c.phone||'')}" placeholder="可填写电话、分机或其他联系方式"></div>
-   <div class="field"><label>案件状态</label><select id="cs-status">${['诉前','一审中','二审中','执行中','已结案'].map(s=>`<option ${c.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
+   <div class="field"><label>代理人</label><input id="cs-agent" value="${esc(c.agent||'')}" placeholder="如：张律师 / 法务部"></div>
    <div class="field"><label>争议标的额</label><input id="cs-amount" type="text" class="num" style="text-align:right" value="${esc(c.amountText||(c.amount?money(c.amount):''))}" placeholder="如：21,000,000 港元 / 100万 / 待评估"></div>
-   <div class="field"><label>立案日期</label><input id="cs-date" type="date" value="${c.filingDate}"></div>
+   <div class="field"><label id="cs-date-label">立案日期</label><input id="cs-date" type="date" value="${c.filingDate}"></div>
+   <div class="field"><label id="cs-status-label">案件状态</label><select id="cs-status"></select></div>
+   <div class="field hidden" id="cs-judicial-court-wrap"><label>司法审查 / 执行法院</label><input id="cs-judicial-court" value="${esc(c.judicialCourt)}" placeholder="撤销裁决或执行管辖法院，选填"></div>
    <div class="field full"><label>案件背景</label><textarea id="cs-background">${esc(c.caseBackground||c.summary||'')}</textarea></div>
-   <div class="field full"><label>诉讼请求</label><textarea id="cs-claim">${esc(c.litigationRequest||'')}</textarea></div></div>`,()=>{
+   <div class="field full"><label id="cs-claim-label">诉讼请求</label><textarea id="cs-claim">${esc(c.litigationRequest||'')}</textarea></div></div>`,()=>{
     const name=val('cs-name'); if(!name)return setErr('cs-name','请填写案件名称');
+    const mode=document.querySelector('input[name="cs-dispute-mode"]:checked')?.value==='仲裁'?'仲裁':'诉讼';
+    const arbitrationBody=mode==='仲裁'?val('cs-arb-body'):val('cs-arb-body');
+    if(mode==='仲裁'&&!arbitrationBody)return setErr('cs-arb-body','请填写仲裁委员会');
     const amountText=val('cs-amount');
-    const obj={name,caseNo:val('cs-no'),court:val('cs-court'),role:val('cs-role'),oppo:val('cs-oppo'),judge:val('cs-judge'),phone:val('cs-phone'),status:val('cs-status'),amount:parseAmountInput(amountText),amountText,filingDate:val('cs-date'),summary:val('cs-background'),caseBackground:val('cs-background'),litigationRequest:val('cs-claim')};
+    const obj={disputeMode:mode,name,caseNo:val('cs-no'),court:val('cs-court'),arbitrationBody,arbitrationSeat:val('cs-arb-seat'),judicialCourt:val('cs-judicial-court'),role:val('cs-role'),agent:val('cs-agent'),oppo:val('cs-oppo'),judge:val('cs-judge'),phone:val('cs-phone'),status:val('cs-status'),amount:parseAmountInput(amountText),amountText,filingDate:val('cs-date'),summary:val('cs-background'),caseBackground:val('cs-background'),litigationRequest:val('cs-claim')};
+    litDisputeMode=mode;
     if(id){Object.assign(DB.cases.find(x=>x.id===id),obj)}
     else DB.cases.push({id:uid(),...obj,process:[],costs:[],materials:[],otherMaterials:[],arrangements:[],execNotes:[],execPays:[],causeAvoidance:'',result:'',resultNote:''});
     save();
     if(curCase&&curCase.id===id){renderLitDetail()}else renderLitList();
     toast('已保存');return true;
   });
+  syncCaseModeFields(mode);
 }
 function delCase(){if(!confirm('确定删除该案件及其全部数据？'))return;DB.cases=DB.cases.filter(c=>c.id!==curCase.id);DB.fees.casefee.forEach(f=>{if(f.caseId===curCase.id){f.caseId='';f.linked=false}});save();showLitList();toast('已删除')}
 
@@ -2578,7 +2662,7 @@ function migrateToLit(){
    <div class="field"><label>对方当事人</label><input id="mg-oppo" placeholder="选填"></div>
    <div class="field"><label>受理法院</label><input id="mg-court" placeholder="选填"></div></div>`,()=>{
     const name=val('mg-name');if(!name)return setErr('mg-name','请填写案件名称');
-    DB.cases.push({id:uid(),name,caseNo:'',court:val('mg-court'),role:val('mg-role'),oppo:val('mg-oppo'),judge:'',phone:'',status:val('mg-status'),amount:0,amountText:'',filingDate:today(),summary:lines.join('\n'),caseBackground:lines.join('\n'),litigationRequest:'',process:[],costs:[],materials:[],otherMaterials:[],arrangements:[],execNotes:[],execPays:[],causeAvoidance:'',result:'',resultNote:''});
+    DB.cases.push({id:uid(),name,disputeMode:'诉讼',caseNo:'',court:val('mg-court'),arbitrationBody:'',arbitrationSeat:'',judicialCourt:'',role:val('mg-role'),agent:'',oppo:val('mg-oppo'),judge:'',phone:'',status:val('mg-status'),amount:0,amountText:'',filingDate:today(),summary:lines.join('\n'),caseBackground:lines.join('\n'),litigationRequest:'',process:[],costs:[],materials:[],otherMaterials:[],arrangements:[],execNotes:[],execPays:[],causeAvoidance:'',result:'',resultNote:''});
     DB.clients=DB.clients.filter(x=>x.id!==c.id);
     curClient=null;
     save();go('lit');toast('已迁移到诉讼管理');return true;
@@ -3748,7 +3832,7 @@ function calcDeadline(){
 }
 function openCaseStats(){
   const cases=DB.cases||[];
-  const st=['诉前','一审中','二审中','执行中','已结案'].map(s=>({s,n:cases.filter(c=>c.status===s).length}));
+  const st=[...LITIGATION_STATUSES,...ARBITRATION_STATUSES].map(s=>({s,n:cases.filter(c=>c.status===s).length})).filter(x=>x.n);
   const mx=Math.max(1,...st.map(x=>x.n));
   const rs=['胜诉','败诉','部分支持','调解结案','撤诉'].map(r=>({r,n:cases.filter(c=>c.result===r).length})).filter(x=>x.n);
   const win=cases.filter(c=>c.result==='胜诉').length,lose=cases.filter(c=>c.result==='败诉').length,part=cases.filter(c=>c.result==='部分支持').length;
@@ -5013,6 +5097,7 @@ function upcomingMonthHearings(){
   return rows.sort((x,y)=>(x.a.date||'').localeCompare(y.a.date||'')||String(x.a.time||'').localeCompare(String(y.a.time||'')||''));
 }
 function hearingLevelText(c){
+  if(caseDisputeMode(c)==='仲裁')return '仲裁';
   const status=String(c&&c.status||'').trim();
   return ({'诉前':'诉前','一审中':'一审','二审中':'二审','执行中':'执行','已结案':'已结案'})[status]||status||'未标注';
 }
@@ -5030,7 +5115,7 @@ function hearingCaseAction(c){
 function buildHearingReminderHTML(){
   const rows=upcomingMonthHearings();
   return `<div class="hearing-reminder-panel"><div class="hearing-reminder-hd"><div class="hearing-reminder-heading"><span class="hearing-reminder-kicker">CASE HEARING</span><h1>开庭提醒</h1></div><span class="sub">本月安排 · 按开庭时间排序</span><span class="spacer"></span><div class="hearing-reminder-total"><b>${rows.length}</b><span>场待开庭</span></div></div>
-    <div class="hearing-reminder-grid hearing-reminder-head"><span>案件名称</span><span>开庭时间</span><span>审级</span><span style="text-align:right">倒计时</span></div>
+    <div class="hearing-reminder-grid hearing-reminder-head"><span>案件名称</span><span>开庭时间</span><span>审级 / 程序</span><span style="text-align:right">倒计时</span></div>
     ${rows.length?rows.map(({c,a})=>`<div class="hearing-reminder-grid hearing-reminder-row" role="button" tabindex="0" onclick="${hearingCaseAction(c)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${hearingCaseAction(c)}}"><span class="hearing-case" title="${esc(c.name)}">${esc(c.name)}</span><span class="hearing-time">${esc(a.date)} ${esc(a.time||'时间待定')}</span><span class="tag tag-blue hearing-level">${esc(hearingLevelText(c))}</span><span class="hearing-countdown">${hearingCountdownText(a.date)}</span></div>`).join(''):'<div class="hearing-reminder-empty">本月暂无待开庭安排</div>'}
   </div>`;
 }
