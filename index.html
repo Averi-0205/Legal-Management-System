@@ -1466,6 +1466,20 @@ let DB = null;
 let sb = null;
 let cloudReady = false;
 let saveTimer = null;
+const DASHBOARD_ENTRY_PARAM='annual-summary';
+function dashboardEntryRequested(){
+  try{return new URL(location.href).searchParams.get('from')===DASHBOARD_ENTRY_PARAM}catch(e){return false}
+}
+let ledgerDashboardEntry=dashboardEntryRequested();
+function exitLedgerDashboardEntry(){
+  if(!ledgerDashboardEntry)return;
+  ledgerDashboardEntry=false;
+  try{
+    const url=new URL(location.href);
+    url.searchParams.delete('from');
+    history.replaceState(null,'',url.pathname+url.search+url.hash);
+  }catch(e){}
+}
 function uid(){return Date.now().toString(36) + Math.random().toString(36).slice(2,7)}
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function money(n){return (Number(n)||0).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}
@@ -1498,6 +1512,7 @@ function belongsToAccount(item,owner){
 }
 function displayNameFor(email){
   const raw=String(email||accountOwner()).trim();
+  if(ledgerDashboardEntry&&accountOwner()&&raw.toLowerCase()===accountOwner())return '案件台账展示';
   if(raw&&!raw.includes('@'))return raw;
   const key=raw.toLowerCase();
   const name=DB&&DB.userProfiles&&DB.userProfiles[key]&&DB.userProfiles[key].name;
@@ -1946,6 +1961,7 @@ async function enterApp(user){
   if(!DB.userProfiles||!DB.userProfiles[String(user.email).toLowerCase()])setTimeout(()=>openAccountModal(true),350);
 }
 async function doLogout(){
+  exitLedgerDashboardEntry();
   try{await sb.auth.signOut()}catch(e){}
   cloudReady=false;
   ['lms_user','lms_view_as','todo_popup_shown'].forEach(key=>sessionStorage.removeItem(key));
@@ -4147,6 +4163,7 @@ function actualRole(){
 function isAdmin(){return actualRole()==='管理员'}
 function isLedgerDisplayRole(){return viewRole()==='案件台账展示'}
 function viewRole(){
+  if(ledgerDashboardEntry)return'案件台账展示';
   if(isAdmin()&&sessionStorage.getItem('lms_view_as')==='supervisor')return'法务主管';
   return actualRole();
 }
