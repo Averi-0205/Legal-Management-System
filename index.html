@@ -4268,6 +4268,7 @@ function applyRole(){
   if(restricted){
     const active=VIEWS.find(id=>id!=='view-login'&&!document.getElementById(id).classList.contains('hidden'));
     if(active&&!['view-dash','view-lit'].includes(active))setTimeout(()=>go('dash'),0);
+    else if(active==='view-dash')setTimeout(()=>renderDash(),0);
   }
 }
 function navSet(v){
