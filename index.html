@@ -885,6 +885,11 @@ body.app-active #appWindowChrome{display:flex;position:fixed;left:31px;right:31p
 /* ================= 案件台账展示角色 ================= */
 .ledger-display-note{display:flex;align-items:center;gap:11px;padding:13px 17px;border-radius:16px;background:rgba(255,250,249,.9);border:1px solid rgba(157,29,39,.26);color:#8f1e28;font-size:13.5px;font-weight:700;line-height:1.65;box-shadow:0 8px 24px rgba(126,21,29,.08)}
 .ledger-display-note::before{content:"";width:8px;height:8px;border-radius:50%;background:#ad2732;box-shadow:0 0 0 4px rgba(173,39,50,.13);flex:none}
+.ledger-display-note__text{flex:1;min-width:0}
+.ledger-switch-account{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 13px;border-radius:999px;border:1px solid rgba(157,29,39,.28);background:rgba(255,255,255,.82);color:#9d1d27;font:inherit;font-size:12.5px;font-weight:700;line-height:1.45;white-space:nowrap;cursor:pointer;transition:background .18s,color .18s,border-color .18s,transform .18s;flex:none}
+.ledger-switch-account svg{width:15px;height:15px;flex:none}
+.ledger-switch-account:hover{background:#9d1d27;border-color:#9d1d27;color:#fff;transform:translateY(-1px)}
+.ledger-switch-account:focus-visible{outline:3px solid rgba(157,29,39,.2);outline-offset:2px}
 .ledger-display-dashboard{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:18px;align-items:stretch}
 .ledger-display-card{display:flex;flex-direction:column;min-height:100%;padding:25px 26px;border-radius:24px;background:rgba(255,252,251,.62);border:1px solid rgba(255,255,255,.84);box-shadow:0 12px 34px rgba(98,40,43,.08);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .ledger-display-kicker{display:block;color:#a72732;font-size:11px;font-weight:800;letter-spacing:0}
@@ -906,6 +911,7 @@ body[data-role="案件台账展示"] .dash-video-hero{display:none!important}
 body[data-role="案件台账展示"] #todoFab{display:none!important}
 @media(max-width:1100px){.ledger-display-dashboard{grid-template-columns:1fr}}
 @media(max-width:760px){.ledger-display-card{padding:20px 17px}.ledger-display-stats{gap:6px}.ledger-display-stat{padding:11px 6px}.ledger-display-stat strong{font-size:26px}}
+@media(max-width:620px){.ledger-display-note{flex-wrap:wrap;align-items:flex-start;gap:9px 11px}.ledger-display-note__text{flex:1 1 calc(100% - 20px)}.ledger-switch-account{margin-left:19px}}
 </style>
 </head>
 <body>
@@ -985,7 +991,13 @@ body[data-role="案件台账展示"] #todoFab{display:none!important}
   <div class="glass-shell">
     <!-- 中间主区域 -->
     <main class="main-col">
-      <div id="ledgerDisplayNote" class="ledger-display-note hidden" role="status">仅进行案件台账展示，不显示法务管理系统其他功能模块</div>
+      <div id="ledgerDisplayNote" class="ledger-display-note hidden" role="status">
+        <span class="ledger-display-note__text">仅进行案件台账展示，不显示法务管理系统其他功能模块</span>
+        <button class="ledger-switch-account" type="button" onclick="doLogout()" title="退出当前展示账号并登录其他账号">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3.5 7.5 7 11"/><path d="M3.5 7.5H17"/><path d="M17 13l3.5 3.5L17 20"/><path d="M20.5 16.5H7"/></svg>
+          <span>切换账号</span>
+        </button>
+      </div>
       <div class="wl glass-panel">
         <h1 id="wl-title">欢迎使用法务管理系统</h1>
         <p id="wl-date"></p>
@@ -1933,7 +1945,21 @@ async function enterApp(user){
   go('dash'); toast('欢迎，'+displayNameFor(user.email));
   if(!DB.userProfiles||!DB.userProfiles[String(user.email).toLowerCase()])setTimeout(()=>openAccountModal(true),350);
 }
-async function doLogout(){try{await sb.auth.signOut()}catch(e){} cloudReady=false;sessionStorage.removeItem('lms_user');showAppNav(false);VIEWS.forEach(id=>document.getElementById(id).classList.add('hidden'));document.getElementById('view-login').classList.remove('hidden')}
+async function doLogout(){
+  try{await sb.auth.signOut()}catch(e){}
+  cloudReady=false;
+  ['lms_user','lms_view_as','todo_popup_shown'].forEach(key=>sessionStorage.removeItem(key));
+  document.getElementById('todoMask')?.classList.add('hidden');
+  document.getElementById('todoFab')?.classList.add('hidden');
+  document.body.dataset.role='';
+  showAppNav(false);
+  VIEWS.forEach(id=>document.getElementById(id).classList.add('hidden'));
+  document.getElementById('view-login').classList.remove('hidden');
+  const userInput=document.getElementById('lg-user'),passInput=document.getElementById('lg-pass');
+  if(userInput)userInput.value='';
+  if(passInput)passInput.value='';
+  setTimeout(()=>{if(userInput)userInput.focus()},60);
+}
 function renderDash(){
   document.getElementById('cnt-biz').textContent='未诉 '+DB.clients.length+' 家 · 诉讼 '+DB.cases.length+' 件';
   const cf=DB.fees.casefee.reduce((s,x)=>s+Number(x.amount||0),0);
